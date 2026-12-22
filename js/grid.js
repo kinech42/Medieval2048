@@ -60,19 +60,19 @@ function createTileObject(rank, row, col, isSpawned = false) {
   return tile;
 }
 /**
- * Инициализирует модуль сетки: вешает обработчики свайпов, клавиатуры и тактик.
+ * Инициализирует модуль сетки: вешает обработчики свайпов, клавиатуры, тактик и старта боя.
  */
 export function initGrid() {
   const st = getState();
-  if (!st.grid) {
-    mutateState((d) => {
-      d.grid = { tiles: [], swapSourceId: null, history: null, nextSpawnRank: 2 };
-    }, 'grid:updated');
+  if (!st.grid || !Array.isArray(st.grid.tiles) || st.grid.tiles.length === 0) {
+    resetBoardForNewRun();
   }
   bindPointerAndKeyboard();
   bindTileSelection();
   GameEvents.on('grid:useTactic', ({ type }) => handleTacticAction(type));
+  GameEvents.on('battle:start', () => resetBoardForNewRun());
 }
+
 
 /**
  * Запускает чистую сетку 4×4 для нового забега (2–3 стартовых бойца по уровню Плаца).

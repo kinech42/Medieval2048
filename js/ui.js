@@ -71,16 +71,27 @@ function clearEl(el) {
     el.removeChild(el.firstChild);
   }
 }
+/** Перевод всех статических элементов разметки с атрибутом data-i18n */
+export function applyStaticTranslations() {
+  document.title = t('game.title');
+  document.querySelectorAll('[data-i18n]').forEach((el) => {
+    const key = el.dataset.i18n;
+    if (key) el.textContent = t(key);
+  });
+}
+
 /** Инициализация UI-модуля и привязка событий */
 export function initUI() {
   cacheDOM();
   buildStaticGridCells();
   bindNavigation();
   subscribeGameEvents();
+  applyStaticTranslations();
   const st = getState();
   switchScreen(st.ui?.activeScreen || 'citadel');
   renderTopHUD();
 }
+
 
 /** Сохранение ссылок на основные контейнеры разметки index.html */
 function cacheDOM() {
@@ -300,35 +311,61 @@ export function renderGridTiles() {
   }
 }
 
+const ROLE_GLYPHS = { infantry: '⚔️', ranged: '🏹', tank: '🛡️', siege: '☄️' };
+const MISSING_SPRITES = new Set();
+
 function createTileElement(tile) {
   const card = createEl('div', 'unit-tile');
   card.dataset.tileId = String(tile.id);
+  const fallback = createEl('span', 'unit-tile__glyph', '⚔️');
   const img = createEl('img', 'unit-tile__sprite');
   img.alt = '';
   img.decoding = 'async';
-  img.addEventListener('error', () => { img.hidden = true; });
+  img.hidden = true;
+  img.addEventListener('error', () => {
+    if (img.dataset.spriteFile) MISSING_SPRITES.add(img.dataset.spriteFile);
+    img.hidden = true;
+    fallback.hidden = false;
+  });
+  img.addEventListener('load', () => {
+    img.hidden = false;
+    fallback.hidden = true;
+  });
   const badge = createEl('span', 'unit-tile__rank');
-  card.append(img, badge);
+  card.append(fallback, img, badge);
   return card;
 }
 
 function updateTileElement(node, tile, st) {
-  node.style.transform = `translate3d(${tile.col * 100}%, ${tile.row * 100}%, 0)`;
+  const tx = `calc(${tile.col * 100}% + ${tile.col} * var(--cell-gap))`;
+  const ty = `calc(${tile.row * 100}% + ${tile.row} * var(--cell-gap))`;
+  node.style.transform = `translate3d(${tx}, ${ty}, 0)`;
   node.dataset.rank = String(tile.rank);
   node.classList.toggle('is-merging', Boolean(tile.justMerged));
   node.classList.toggle('is-selected', st.grid?.swapSourceId === tile.id);
 
   const unitId = st.army?.equippedCards?.[tile.rank];
   const unit = UNIT_CARDS.find((u) => u.id === unitId) || UNIT_CARDS.find((u) => u.rank === tile.rank);
+  const glyph = node.querySelector('.unit-tile__glyph');
+  if (glyph && unit) glyph.textContent = ROLE_GLYPHS[unit.role] || '⚔️';
+
   const img = node.querySelector('.unit-tile__sprite');
   if (img && unit && img.dataset.unitId !== unit.id) {
     img.dataset.unitId = unit.id;
-    img.hidden = false;
-    img.src = `assets/units/${unit.sprite}`;
+    img.dataset.spriteFile = unit.sprite;
+    if (!MISSING_SPRITES.has(unit.sprite)) {
+      img.src = `assets/units/${unit.sprite}`;
+    } else {
+      img.hidden = true;
+      if (glyph) glyph.hidden = false;
+    }
   }
   const badge = node.querySelector('.unit-tile__rank');
   if (badge) badge.textContent = String(tile.rank);
 }
+
+
+
 
 /** Рендер экрана Цитадели: 4 постройки, выбор Главы и Печатей Тьмы */
 export function renderCitadelScreen() {
@@ -528,16 +565,18 @@ function renderSettingsModal() {
   const body = document.getElementById('settings-body');
   if (!body) return;
   clearEl(body);
+  const label = createEl('label', '', t('settings.lang'));
   const sel = createEl('select', 'input-gothic');
-  SUPPORTED_LANGUAGES.forEach((code) => {
-    const opt = createEl('option', '', code.toUpperCase());
-    opt.value = code;
-    if (code === getLanguage()) opt.selected = true;
+  SUPPORTED_LANGUAGES.forEach((item) => {
+    const opt = createEl('option', '', item.label);
+    opt.value = item.code;
+    if (item.code === getLanguage()) opt.selected = true;
     sel.appendChild(opt);
   });
   sel.addEventListener('change', () => {
     setLanguage(sel.value);
+    applyStaticTranslations();
     renderAll();
   });
-  body.appendChild(sel);
+  body.append(label, sel);
 }
