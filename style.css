@@ -1,0 +1,937 @@
+/* ==========================================================================
+   2048: ЦИТАДЕЛЬ ТЬМЫ — Тёмно-фэнтези интерфейс и адаптив 16:9 (style.css)
+   ========================================================================== */
+
+:root {
+  /* Обсидиановая база и каменные поверхности */
+  --bg-void: #09080c;
+  --bg-obsidian: #13111a;
+  --bg-stone: #1c1926;
+  --bg-stone-light: #282436;
+  --bg-panel: rgba(20, 17, 28, 0.94);
+
+  /* Металлические и рунические рамки */
+  --border-iron: #3b364d;
+  --border-bronze: #7a5c32;
+  --border-gold: #d4a64a;
+  --border-rune: #6e35c7;
+
+  /* Янтарно-золотые и фиолетовые акценты */
+  --accent-gold: #f0be59;
+  --accent-gold-dim: #9e772a;
+  --accent-shard: #a855f7;
+  --accent-shard-glow: rgba(168, 85, 247, 0.45);
+  --accent-crimson: #dc2626;
+  --accent-emerald: #10b981;
+  --accent-frost: #38bdf8;
+
+  /* Текст */
+  --text-main: #f3efe6;
+  --text-muted: #a39bb2;
+  --text-dark: #14111a;
+
+  /* Размеры сетки 4x4 и радиусы */
+  --cell-gap: 8px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --shadow-heavy: 0 10px 28px rgba(0, 0, 0, 0.75);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--bg-void);
+  color: var(--text-main);
+  font-family: "Trebuchet MS", "Segoe UI", Roboto, sans-serif;
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+/* Корневой контейнер с сохранением пропорций под горизонтальные экраны */
+#app {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  max-width: 177.78vh;
+  margin: 0 auto;
+  background: radial-gradient(circle at 50% 25%, #231b33 0%, var(--bg-void) 75%);
+  border-left: 1px solid var(--border-iron);
+  border-right: 1px solid var(--border-iron);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+/* ==========================================================================
+   ВЕРХНЯЯ ПАНЕЛЬ (HUD) И НАВИГАЦИЯ ПО ЭКРАНАМ
+   ========================================================================== */
+
+.top-hud {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 52px;
+  padding: 0 14px;
+  background: linear-gradient(180deg, #1b1726 0%, #110e17 100%);
+  border-bottom: 2px solid var(--border-bronze);
+  z-index: 20;
+  flex-shrink: 0;
+}
+
+/* Кнопка открытия Летописи Лорда (левый верхний угол) */
+.lord-profile-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px 4px 6px;
+  background: var(--bg-stone);
+  border: 1px solid var(--border-gold);
+  border-radius: var(--radius-md);
+  color: var(--text-main);
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.lord-profile-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 0 12px rgba(212, 166, 74, 0.35);
+}
+
+.lord-crest-mini {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #3c2a56 0%, #181324 100%);
+  border: 2px solid var(--accent-gold);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  color: var(--accent-gold);
+}
+
+/* Ресурсы в шапке (Золото, Осколки Тьмы, Слитки) */
+.hud-resources {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.res-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  background: rgba(12, 10, 18, 0.85);
+  border: 1px solid var(--border-iron);
+  border-radius: var(--radius-sm);
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.res-badge--gold { border-color: var(--accent-gold-dim); color: var(--accent-gold); }
+.res-badge--shard { border-color: var(--border-rune); color: var(--accent-shard); }
+.res-badge--ingot { border-color: #64748b; color: #e2e8f0; }
+
+/* Контейнер экранов мета-игры и боя */
+.screen-viewport {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  display: flex;
+}
+
+.screen {
+  display: none;
+  width: 100%;
+  height: 100%;
+  padding: 12px 16px;
+  overflow-y: auto;
+}
+
+.screen.is-active {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Нижняя панель навигации (Казармы, Кузница, Цитадель, Магазин) */
+.bottom-nav {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  height: 54px;
+  background: linear-gradient(0deg, #0d0b12 0%, #1a1624 100%);
+  border-top: 2px solid var(--border-bronze);
+  z-index: 20;
+  flex-shrink: 0;
+}
+
+.nav-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: transparent;
+  border: none;
+  border-right: 1px solid var(--border-iron);
+  color: var(--text-muted);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.nav-tab:last-child { border-right: none; }
+.nav-tab:hover { color: var(--text-main); background: rgba(255, 255, 255, 0.04); }
+
+.nav-tab.is-active {
+  color: var(--accent-gold);
+  background: linear-gradient(180deg, rgba(212, 166, 74, 0.16) 0%, rgba(20, 17, 28, 0.9) 100%);
+  box-shadow: inset 0 3px 0 var(--accent-gold);
+}
+
+/* ==========================================================================
+   ЭКРАН ЦИТАДЕЛИ (2.5D ЗАМОК, ПОСТРОЙКИ И ВЫБОР РЕЖИМА ПОХОДА)
+   ========================================================================== */
+
+.citadel-layout {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr;
+  gap: 14px;
+  height: 100%;
+}
+
+/* 2.5D сцена замка и 4 построек */
+.citadel-scene {
+  position: relative;
+  background: radial-gradient(ellipse at 50% 60%, #2d2240 0%, #120f1a 78%);
+  border: 2px solid var(--border-bronze);
+  border-radius: var(--radius-lg);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-shadow: var(--shadow-heavy);
+}
+
+.buildings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  margin: auto 0;
+}
+
+.building-card {
+  position: relative;
+  background: linear-gradient(145deg, var(--bg-stone-light) 0%, var(--bg-obsidian) 100%);
+  border: 1px solid var(--border-iron);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  cursor: pointer;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.building-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent-gold);
+  box-shadow: 0 6px 18px rgba(212, 166, 74, 0.22);
+}
+
+.building-card__title {
+  font-weight: 700;
+  color: var(--accent-gold);
+  font-size: 15px;
+  margin-bottom: 4px;
+}
+
+.building-card__lvl {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* Боковая панель экспедиций, Печатей Тьмы и запуска боя */
+.citadel-sidebar {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--bg-panel);
+  border: 2px solid var(--border-iron);
+  border-radius: var(--radius-lg);
+  padding: 14px;
+}
+
+.mode-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mode-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  background: var(--bg-stone);
+  border: 1px solid var(--border-iron);
+  border-radius: var(--radius-md);
+  color: var(--text-main);
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.mode-btn:hover {
+  border-color: var(--accent-shard);
+  background: var(--bg-stone-light);
+}
+
+/* Главная кнопка старта похода */
+.btn-embark {
+  width: 100%;
+  padding: 14px;
+  background: linear-gradient(180deg, #e5a93b 0%, #9c6514 100%);
+  border: 2px solid #ffe08a;
+  border-radius: var(--radius-md);
+  color: var(--text-dark);
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: 0 0 20px rgba(240, 190, 89, 0.35);
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+.btn-embark:hover {
+  transform: scale(1.015);
+  filter: brightness(1.08);
+}
+
+/* ==========================================================================
+   ЭКРАН БОЯ: АРЕНА, КАМЕННОЕ 2.5D-ПОЛЕ 4x4 И ТАКТИЧЕСКАЯ ПАНЕЛЬ
+   ========================================================================== */
+
+.battle-layout {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  gap: 14px;
+  height: 100%;
+  align-items: center;
+}
+
+/* Левая зона: Полководец, волна врагов и прогресс Оверкилла */
+.battle-arena {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 100%;
+  padding: 12px;
+  background: radial-gradient(circle at 50% 45%, #2a1d36 0%, #100d17 85%);
+  border: 2px solid var(--border-bronze);
+  border-radius: var(--radius-lg);
+}
+
+.hp-bar-wrap {
+  width: 100%;
+  height: 18px;
+  background: #0c0a12;
+  border: 1px solid var(--border-iron);
+  border-radius: 9px;
+  overflow: hidden;
+  position: relative;
+}
+
+.hp-bar-fill {
+  height: 100%;
+  transition: width 0.25s ease;
+}
+
+.hp-bar-fill--enemy { background: linear-gradient(90deg, #991b1b 0%, #ef4444 100%); }
+.hp-bar-fill--hero { background: linear-gradient(90deg, #065f46 0%, #10b981 100%); }
+
+/* Правая зона: 2.5D сетка 4x4 и тактическая панель */
+.board-column {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 100%;
+}
+
+.rune-board {
+  position: relative;
+  width: min(56vh, 360px);
+  height: min(56vh, 360px);
+  padding: var(--cell-gap);
+  background: linear-gradient(145deg, #221e2e 0%, #13101c 100%);
+  border: 3px solid var(--border-bronze);
+  border-radius: var(--radius-lg);
+  box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.85), var(--shadow-heavy);
+  touch-action: none;
+  transform: perspective(900px) rotateX(8deg);
+}
+
+.rune-grid-bg {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: repeat(4, 1fr);
+  gap: var(--cell-gap);
+  width: 100%;
+  height: 100%;
+}
+
+.rune-cell {
+  background: rgba(10, 8, 15, 0.72);
+  border: 1px solid rgba(110, 53, 199, 0.25);
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.75);
+}
+
+.tiles-layer {
+  position: absolute;
+  inset: var(--cell-gap);
+  pointer-events: none;
+}
+
+/* Тактическая панель (Отмена, Рокировка, Казнь, Ультимейт) */
+.tactical-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(56vh, 360px);
+}
+
+.tactic-btn {
+  flex: 1;
+  padding: 8px 6px;
+  background: var(--bg-stone);
+  border: 1px solid var(--border-iron);
+  border-radius: var(--radius-sm);
+  color: var(--text-main);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.12s ease;
+}
+
+.tactic-btn:hover:not(:disabled) {
+  border-color: var(--accent-gold);
+  transform: translateY(-1px);
+}
+
+.tactic-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-attack {
+  width: min(56vh, 360px);
+  padding: 10px;
+  background: linear-gradient(180deg, #b91c1c 0%, #7f1d1d 100%);
+  border: 2px solid #f87171;
+  border-radius: var(--radius-md);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  cursor: pointer;
+}
+
+/* ==========================================================================
+   2.5D ФИГУРКИ ВОИНОВ, МЕДАЛИ РАНГОВ И АНИМАЦИИ БОЯ
+   ========================================================================== */
+
+.unit-tile {
+  position: absolute;
+  width: calc((100% - 3 * var(--cell-gap)) / 4);
+  height: calc((100% - 3 * var(--cell-gap)) / 4);
+  border-radius: var(--radius-sm);
+  background: linear-gradient(160deg, #2d273d 0%, #191524 100%);
+  border: 2px solid var(--border-iron);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+  box-shadow: 0 5px 10px rgba(0, 0, 0, 0.65);
+}
+
+/* Цветовые ранги медалей и элиты (128+) */
+.unit-tile[data-rank="128"],
+.unit-tile[data-rank="256"],
+.unit-tile[data-rank="512"] {
+  border-color: var(--accent-shard);
+  box-shadow: 0 0 14px var(--accent-shard-glow);
+}
+
+.unit-tile[data-rank="1024"],
+.unit-tile[data-rank="2048"] {
+  border-color: var(--accent-gold);
+  box-shadow: 0 0 18px rgba(240, 190, 89, 0.65);
+}
+
+.unit-tile__sprite {
+  width: 72%;
+  height: 72%;
+  object-fit: contain;
+  animation: unitIdle 2.2s ease-in-out infinite;
+  filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.8));
+}
+
+.unit-tile__rank {
+  position: absolute;
+  bottom: 2px;
+  right: 4px;
+  padding: 1px 5px;
+  background: rgba(10, 8, 15, 0.9);
+  border: 1px solid var(--border-gold);
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--accent-gold);
+}
+
+/* Дебаффы Босса на плитках (иней и чумной смрад) */
+.unit-tile.is-frozen {
+  border-color: var(--accent-frost);
+  box-shadow: inset 0 0 14px rgba(56, 189, 248, 0.65), 0 0 10px rgba(56, 189, 248, 0.45);
+}
+
+.unit-tile.is-cursed {
+  border-color: #65a30d;
+  box-shadow: inset 0 0 14px rgba(132, 204, 22, 0.55), 0 0 10px rgba(101, 163, 13, 0.45);
+}
+
+/* Анимации состояния бойцов */
+.unit-tile.is-merging { animation: unitMerge 0.22s ease-out; }
+.unit-tile.is-attacking .unit-tile__sprite { animation: unitAttack 0.32s ease-in-out; }
+.unit-tile.is-hit .unit-tile__sprite { animation: unitHit 0.26s ease-out; }
+
+@keyframes unitIdle {
+  0%, 100% { transform: translateY(0) scaleY(1); }
+  50% { transform: translateY(-2px) scaleY(1.03); }
+}
+
+@keyframes unitMerge {
+  0% { transform: scale(0.75); }
+  65% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+
+@keyframes unitAttack {
+  0% { transform: translateX(0) scale(1); }
+  45% { transform: translateX(-14px) scale(1.15); }
+  100% { transform: translateX(0) scale(1); }
+}
+
+@keyframes unitHit {
+  0%, 100% { filter: brightness(1); }
+  40% { filter: brightness(2.2) sepia(1) hue-rotate(-40deg); }
+}
+
+/* ==========================================================================
+   ЭКРАНЫ МЕТА-ИГРЫ: КАЗАРМЫ (55 КАРТОЧЕК), КУЗНИЦА И МАГАЗИН
+   ========================================================================== */
+
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-iron);
+}
+
+.section-title {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--accent-gold);
+  letter-spacing: 0.5px;
+}
+
+/* Фильтр рангов (2..2048) и сетка карточек в Казармах */
+.rank-filter-bar {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.rank-pill {
+  padding: 5px 10px;
+  background: var(--bg-stone);
+  border: 1px solid var(--border-iron);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.rank-pill.is-active {
+  background: var(--bg-stone-light);
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
+}
+
+.cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 10px;
+}
+
+.unit-card {
+  background: linear-gradient(160deg, var(--bg-stone-light) 0%, var(--bg-obsidian) 100%);
+  border: 1px solid var(--border-iron);
+  border-radius: var(--radius-md);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.unit-card.is-equipped {
+  border-color: var(--accent-gold);
+  box-shadow: 0 0 12px rgba(212, 166, 74, 0.28);
+}
+
+.unit-card__stars {
+  color: var(--accent-gold);
+  font-size: 13px;
+  letter-spacing: 2px;
+}
+
+/* Кузница и Магазин (сундуки с индикатором Pity) */
+.forge-grid,
+.shop-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 14px;
+}
+
+.shop-chest-card {
+  background: radial-gradient(circle at 50% 20%, #2c2142 0%, #14101f 85%);
+  border: 2px solid var(--border-bronze);
+  border-radius: var(--radius-lg);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pity-badge {
+  font-size: 12px;
+  color: var(--accent-shard);
+  background: rgba(168, 85, 247, 0.14);
+  border: 1px solid var(--border-rune);
+  border-radius: var(--radius-sm);
+  padding: 4px 8px;
+  text-align: center;
+}
+
+/* ==========================================================================
+   МОДАЛЬНЫЕ ОКНА И «ЛЕТОПИСЬ ЛОРДА ЦИТАДЕЛИ» (5 ВКЛАДОК)
+   ========================================================================== */
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 4, 8, 0.84);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 100;
+}
+
+.modal-backdrop.is-open {
+  display: flex;
+}
+
+.modal-window {
+  width: min(860px, 95vw);
+  max-height: 88vh;
+  background: linear-gradient(180deg, #1d1829 0%, #100d17 100%);
+  border: 2px solid var(--border-gold);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-heavy);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  background: rgba(12, 10, 18, 0.9);
+  border-bottom: 1px solid var(--border-bronze);
+}
+
+.modal-close-btn {
+  width: 32px;
+  height: 32px;
+  background: var(--bg-stone);
+  border: 1px solid var(--border-iron);
+  border-radius: var(--radius-sm);
+  color: var(--text-main);
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* Вкладки Летописи Лорда (Профиль, Обет 30 дней, Лидеры, Статистика, Достижения) */
+.lord-tabs {
+  display: flex;
+  background: #120f1a;
+  border-bottom: 1px solid var(--border-iron);
+  overflow-x: auto;
+}
+
+.lord-tab-btn {
+  flex: 1;
+  padding: 10px 12px;
+  background: transparent;
+  border: none;
+  border-bottom: 3px solid transparent;
+  color: var(--text-muted);
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.lord-tab-btn.is-active {
+  color: var(--accent-gold);
+  border-bottom-color: var(--accent-gold);
+  background: rgba(212, 166, 74, 0.1);
+}
+
+.modal-body {
+  padding: 16px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+/* Календарь «Обет 30 дней» */
+.vow-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+}
+
+.vow-day {
+  padding: 8px 6px;
+  background: var(--bg-stone);
+  border: 1px solid var(--border-iron);
+  border-radius: var(--radius-sm);
+  text-align: center;
+  font-size: 12px;
+}
+
+.vow-day.is-milestone {
+  border-color: var(--accent-gold);
+  background: linear-gradient(145deg, #382a18 0%, #1c1610 100%);
+  box-shadow: 0 0 10px rgba(240, 190, 89, 0.25);
+}
+
+.vow-day.is-claimed {
+  opacity: 0.55;
+  border-color: var(--accent-emerald);
+}
+
+/* ==========================================================================
+   ЛИДЕРБОРД «СЕДМИЦА ТЬМЫ», СТАТИСТИКА, ДОСТИЖЕНИЯ И УНИВЕРСАЛЬНЫЕ КНОПКИ
+   ========================================================================== */
+
+.league-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.league-table th,
+.league-table td {
+  padding: 8px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--border-iron);
+}
+
+.league-table th {
+  color: var(--accent-gold);
+  font-size: 12px;
+  text-transform: uppercase;
+}
+
+.league-row--player {
+  background: rgba(168, 85, 247, 0.16);
+  font-weight: 700;
+}
+
+/* Статистика (12 карточек) и Достижения */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 10px;
+}
+
+.stat-card,
+.achievement-card {
+  background: var(--bg-stone);
+  border: 1px solid var(--border-iron);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+}
+
+.achievement-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.progress-track {
+  width: 100%;
+  height: 8px;
+  background: #0c0a12;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--border-rune) 0%, var(--accent-gold) 100%);
+  transition: width 0.25s ease;
+}
+
+/* Универсальные кнопки и инпуты */
+.btn-gothic {
+  padding: 8px 14px;
+  background: linear-gradient(180deg, var(--bg-stone-light) 0%, var(--bg-obsidian) 100%);
+  border: 1px solid var(--border-bronze);
+  border-radius: var(--radius-sm);
+  color: var(--text-main);
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.12s ease;
+}
+
+.btn-gothic:hover:not(:disabled) {
+  border-color: var(--accent-gold);
+  transform: translateY(-1px);
+}
+
+.btn-gothic:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.input-gothic {
+  padding: 8px 12px;
+  background: #0c0a12;
+  border: 1px solid var(--border-bronze);
+  border-radius: var(--radius-sm);
+  color: var(--text-main);
+  font-size: 14px;
+}
+
+.input-gothic:focus {
+  outline: none;
+  border-color: var(--accent-gold);
+}
+/* ==========================================================================
+   VFX-ХОЛСТ, КАСТОМНЫЙ СКРОЛЛБАР И АДАПТИВ ПОД ГОРИЗОНТАЛЬНЫЕ ЭКРАНЫ
+   ========================================================================== */
+
+#vfx-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 60;
+}
+
+/* Тёмно-фэнтези скроллбар для внутренних списков */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-obsidian);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-bronze);
+  border-radius: 3px;
+}
+
+/* Адаптив под компактные горизонтальные экраны смартфонов (высота до 500px) */
+@media (max-height: 500px) {
+  .top-hud {
+    height: 40px;
+    padding: 0 10px;
+  }
+
+  .bottom-nav {
+    height: 42px;
+  }
+
+  .screen {
+    padding: 8px 12px;
+  }
+
+  .rune-board {
+    width: min(64vh, 270px);
+    height: min(64vh, 270px);
+    transform: perspective(700px) rotateX(5deg);
+  }
+
+  .tactical-bar,
+  .btn-attack {
+    width: min(64vh, 270px);
+  }
+
+  .vow-grid {
+    grid-template-columns: repeat(10, 1fr);
+  }
+}
+
+/* Предупреждение о необходимости повернуть устройство в альбомный режим */
+.portrait-warning {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: var(--bg-void);
+  color: var(--accent-gold);
+  z-index: 999;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+@media (orientation: portrait) and (max-width: 768px) {
+  .portrait-warning {
+    display: flex;
+  }
+}
