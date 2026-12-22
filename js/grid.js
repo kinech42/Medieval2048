@@ -4,12 +4,12 @@
  * и тактические приёмы (Отмена, Рокировка, Очищение и Казнь).
  */
 
-import { RANKS_CONFIG, BUILDINGS_CONFIG } from './config.js';
-import { GameState, GameEvents, StateMutators } from './state.js';
+import { GAME_CONFIG, RANKS } from './config.js';
+import { getState, mutateState, GameEvents, incrementStat } from './state.js';
 import { calculateUnitBaseDamage, triggerBattleCry, processEnemyTurn } from './battle.js';
 
 /** Размеры рунического поля и порог распознавания свайпа */
-const GRID_SIZE = 4;
+const GRID_SIZE = GAME_CONFIG.gridSize || 4;
 const SWIPE_THRESHOLD_PX = 28;
 const MAX_RANK = 2048;
 
@@ -24,7 +24,6 @@ const gridRuntime = {
 
 /**
  * Безопасная блокировка ввода на время анимаций с аварийным таймером (2.5 сек).
- * @param {boolean} locked - Заблокировать или разблокировать управление сеткой
  */
 export function setGridInputLocked(locked) {
   gridRuntime.isInputLocked = Boolean(locked);
@@ -36,20 +35,16 @@ export function setGridInputLocked(locked) {
     gridRuntime.unlockTimerId = setTimeout(() => {
       gridRuntime.isInputLocked = false;
       gridRuntime.unlockTimerId = null;
-    }, 2500);
+    }, GAME_CONFIG.inputLockTimeoutMs || 2500);
   }
 }
 
 /**
  * Создаёт объект новой плитки бойца с актуальным уроном и экипированной карточкой.
- * @param {number} rank - Ранг плитки (2..2048)
- * @param {number} row - Индекс строки (0..3)
- * @param {number} col - Индекс столбца (0..3)
- * @param {boolean} isSpawned - Флаг анимации появления
- * @returns {Object} Объект плитки для GameState.grid.tiles
  */
 function createTileObject(rank, row, col, isSpawned = false) {
-  const cardId = GameState.barracks?.equippedByRank?.[rank] || `default_${rank}`;
+  const st = getState();
+  const cardId = st.army?.equippedCards?.[rank] || `u${rank}_base`;
   const tile = {
     id: `tile_${Date.now()}_${gridRuntime.nextTileUid++}`,
     rank,
@@ -60,13 +55,20 @@ function createTileObject(rank, row, col, isSpawned = false) {
     justMerged: false,
     justSpawned: isSpawned
   };
-  tile.currentDamage = calculateUnitBaseDamage(tile, GameState) || rank;
+  const rankMeta = RANKS.find((r) => r.rank === rank);
+  tile.currentDamage = calculateUnitBaseDamage(tile, st) || rankMeta?.baseDmg || rank;
   return tile;
 }
 /**
  * Инициализирует модуль сетки: вешает обработчики свайпов, клавиатуры и тактик.
  */
 export function initGrid() {
+  const st = getState();
+  if (!st.grid) {
+    mutateState((d) => {
+      d.grid = { tiles: [], swapSourceId: null, history: null, nextSpawnRank: 2 };
+    }, 'grid:updated');
+  }
   bindPointerAndKeyboard();
   bindTileSelection();
   GameEvents.on('grid:useTactic', ({ type }) => handleTacticAction(type));
@@ -76,47 +78,47 @@ export function initGrid() {
  * Запускает чистую сетку 4×4 для нового забега (2–3 стартовых бойца по уровню Плаца).
  */
 export function resetBoardForNewRun() {
-  const groundLvl = GameState.citadel?.buildings?.training_ground || 1;
-  const startCount = groundLvl >= 5 ? 3 : 2;
+  const st = getState();
+  const paradeLvl = st.buildings?.parade || 1;
+  const startCount = paradeLvl >= 5 ? 3 : 2;
 
-  GameState.grid = {
-    tiles: [],
-    swapSourceId: null,
-    history: null
-  };
+  mutateState((d) => {
+    d.grid = {
+      tiles: [],
+      swapSourceId: null,
+      history: null,
+      nextSpawnRank: rollNextSpawnRank(d)
+    };
+  }, 'grid:updated');
+
   gridRuntime.isSwapMode = false;
   setGridInputLocked(false);
-
-  if (GameState.battle) {
-    GameState.battle.nextSpawnRank = rollNextSpawnRank();
-  }
 
   for (let i = 0; i < startCount; i += 1) {
     spawnRandomTile(true);
   }
-  if (GameState.battle) {
-    GameState.battle.nextSpawnRank = rollNextSpawnRank();
-  }
-  GameEvents.emit('grid:updated');
+  mutateState((d) => {
+    d.grid.nextSpawnRank = rollNextSpawnRank(d);
+  }, 'grid:updated');
 }
 
 /**
  * Определяет ранг следующего бойца (2 или 4 с бонусом от уровня Тренировочного плаца).
- * @returns {number} 2 или 4
  */
-function rollNextSpawnRank() {
-  const groundLvl = GameState.citadel?.buildings?.training_ground || 1;
-  const rank4Chance = Math.min(0.45, 0.1 + (groundLvl - 1) * 0.035);
+function rollNextSpawnRank(st) {
+  const paradeLvl = st.buildings?.parade || 1;
+  const rank4Chance = Math.min(0.45, 0.08 + (paradeLvl - 1) * 0.03);
   return Math.random() < rank4Chance ? 4 : 2;
 }
 
 /**
  * Спавнит одну плитку в случайную свободную клетку поля 4×4.
- * @param {boolean} isInitial - Стартовый спавн без расхода превью
- * @returns {Object|null} Созданная плитка или null, если поле заполнено
  */
 export function spawnRandomTile(isInitial = false) {
-  const occupied = new Set(GameState.grid.tiles.map((t) => `${t.row}:${t.col}`));
+  const st = getState();
+  if (!st.grid) st.grid = { tiles: [], swapSourceId: null, history: null, nextSpawnRank: 2 };
+
+  const occupied = new Set(st.grid.tiles.map((t) => `${t.row}:${t.col}`));
   const freeCells = [];
 
   for (let r = 0; r < GRID_SIZE; r += 1) {
@@ -127,20 +129,23 @@ export function spawnRandomTile(isInitial = false) {
   if (freeCells.length === 0) return null;
 
   const cell = freeCells[Math.floor(Math.random() * freeCells.length)];
-  const rank = isInitial ? 2 : (GameState.battle?.nextSpawnRank || 2);
+  const rank = isInitial ? 2 : (st.grid.nextSpawnRank || 2);
   const newTile = createTileObject(rank, cell.r, cell.c, true);
 
-  GameState.grid.tiles.push(newTile);
-  if (!isInitial && GameState.battle) {
-    GameState.battle.nextSpawnRank = rollNextSpawnRank();
-  }
+  mutateState((d) => {
+    d.grid.tiles.push(newTile);
+    if (!isInitial) {
+      d.grid.nextSpawnRank = rollNextSpawnRank(d);
+    }
+  }, 'grid:updated');
+
   return newTile;
 }
 /**
  * Привязывает управление свайпами/мышью на руническом поле и клавишами стрелок/WASD.
  */
 function bindPointerAndKeyboard() {
-  const boardEl = document.getElementById('grid-tiles-layer') || document.getElementById('battle-board');
+  const boardEl = document.getElementById('grid-wrapper') || document.getElementById('grid-tiles-layer');
   if (boardEl) {
     boardEl.addEventListener('pointerdown', (e) => {
       if (gridRuntime.isInputLocked) return;
@@ -189,21 +194,20 @@ function bindTileSelection() {
 
   layer.addEventListener('click', (e) => {
     if (!gridRuntime.isSwapMode || gridRuntime.isInputLocked) return;
-    const tileNode = e.target.closest('.grid-tile');
+    const tileNode = e.target.closest('.unit-tile');
     if (!tileNode) return;
 
+    const st = getState();
     const clickedId = tileNode.dataset.tileId;
-    const firstId = GameState.grid.swapSourceId;
+    const firstId = st.grid?.swapSourceId;
 
     if (!firstId) {
-      GameState.grid.swapSourceId = clickedId;
-      GameEvents.emit('grid:updated');
+      mutateState((d) => { d.grid.swapSourceId = clickedId; }, 'grid:updated');
       return;
     }
     if (firstId === clickedId) {
-      GameState.grid.swapSourceId = null;
       gridRuntime.isSwapMode = false;
-      GameEvents.emit('grid:updated');
+      mutateState((d) => { d.grid.swapSourceId = null; }, 'grid:updated');
       return;
     }
     executeTileSwap(firstId, clickedId);
@@ -212,54 +216,52 @@ function bindTileSelection() {
 
 /**
  * Выполняет сдвиг и слияние плиток на поле 4×4 в указанном направлении.
- * @param {'up'|'down'|'left'|'right'} direction - Направление свайпа
  */
 export function performSwipe(direction) {
   if (gridRuntime.isInputLocked || gridRuntime.isSwapMode) return;
-  const tiles = GameState.grid?.tiles || [];
-  const prevSnapshot = saveUndoSnapshot();
+  const st = getState();
+  const tiles = st.grid?.tiles || [];
+  const prevSnapshot = saveUndoSnapshot(st);
 
-  // Сбрасываем флаги анимаций прошлого хода
   tiles.forEach((t) => {
     t.justMerged = false;
     t.justSpawned = false;
   });
 
-   const vector = {
-    up: Array.of(-1, 0),
-    down: Array.of(1, 0),
-    left: Array.of(0, -1),
-    right: Array.of(0, 1)
-  }[direction];
-  if (!vector) return;
-
-  const rows = vector[0] === 1 ? Array.of(3, 2, 1, 0) : Array.of(0, 1, 2, 3);
-  const cols = vector[1] === 1 ? Array.of(3, 2, 1, 0) : Array.of(0, 1, 2, 3);
+  let dr = 0;
+  let dc = 0;
+  if (direction === 'up') dr = -1;
+  else if (direction === 'down') dr = 1;
+  else if (direction === 'left') dc = -1;
+  else if (direction === 'right') dc = 1;
+  else return;
 
   const board = Array.from({ length: GRID_SIZE }, () => Array(GRID_SIZE).fill(null));
   tiles.forEach((t) => { board[t.row][t.col] = t; });
 
   let moved = false;
   let mergeCount = 0;
+  let highestCreated = 0;
   const createdElites = [];
 
-  for (const r of rows) {
-    for (const c of cols) {
+  for (let i = 0; i < GRID_SIZE; i += 1) {
+    const r = dr === 1 ? GRID_SIZE - 1 - i : i;
+    for (let j = 0; j < GRID_SIZE; j += 1) {
+      const c = dc === 1 ? GRID_SIZE - 1 - j : j;
       const tile = board[r][c];
       if (!tile) continue;
 
       let nr = r;
       let nc = c;
       while (true) {
-        const tr = nr + vector[0];
-        const tc = nc + vector[1];
+        const tr = nr + dr;
+        const tc = nc + dc;
         if (tr < 0 || tr >= GRID_SIZE || tc < 0 || tc >= GRID_SIZE) break;
         const target = board[tr][tc];
         if (!target) {
           nr = tr;
           nc = tc;
         } else if (target.rank === tile.rank && !target.justMerged && tile.rank < MAX_RANK) {
-          // Слияние двух одинаковых бойцов в следующий ранг
           board[r][c] = null;
           const nextRank = tile.rank * 2;
           const upgraded = createTileObject(nextRank, tr, tc, false);
@@ -267,6 +269,7 @@ export function performSwipe(direction) {
           board[tr][tc] = upgraded;
           createdElites.push(upgraded);
           mergeCount += 1;
+          highestCreated = Math.max(highestCreated, nextRank);
           moved = true;
           break;
         } else {
@@ -286,30 +289,33 @@ export function performSwipe(direction) {
 
   if (!moved) return;
 
-  // Собираем обновлённый список плиток и сохраняем снимок для «Отмены»
   const nextTiles = [];
   for (let r = 0; r < GRID_SIZE; r += 1) {
     for (let c = 0; c < GRID_SIZE; c += 1) {
       if (board[r][c]) nextTiles.push(board[r][c]);
     }
   }
-  GameState.grid.tiles = nextTiles;
-  GameState.grid.history = prevSnapshot;
 
-  // Эффекты слияний: Вдохновение (2+ пары), Ярость и Боевой клич
-  if (mergeCount >= 2 && GameState.run) {
-    GameState.run.hasInspiration = true;
-    GameEvents.emit('ui:toast', { textKey: 'toast_inspiration_active' });
-  }
+  mutateState((d) => {
+    d.grid.tiles = nextTiles;
+    d.grid.history = prevSnapshot;
+    if (mergeCount >= 2 && d.battle) {
+      d.battle.hasInspiration = true;
+    }
+    if (mergeCount > 0 && d.battle) {
+      const ragePerMerge = d.commanders?.activeId === 'malakor' ? 12 : 6;
+      d.battle.rage = Math.min(100, (d.battle.rage || 0) + mergeCount * ragePerMerge);
+    }
+  }, 'grid:updated');
+
   if (mergeCount > 0) {
-    StateMutators?.addBattleRage?.(mergeCount * (GameState.battle?.leaderId === 'malakor' ? 12 : 6));
-    StateMutators?.recordMerges?.(mergeCount);
+    incrementStat('totalMerges', mergeCount, 'add');
+    if (highestCreated > 0) incrementStat('maxRank', highestCreated, 'max');
   }
-  createdElites.forEach((elite) => triggerBattleCry(elite, GameState));
+  createdElites.forEach((elite) => triggerBattleCry(elite, getState()));
 
-  // Спавн нового бойца, тик таймера Босса (пропуск при 3+ слияниях) и проверка тупика
   spawnRandomTile(false);
-  processEnemyTurn(GameState, mergeCount >= 3);
+  processEnemyTurn(getState(), mergeCount >= 3);
 
   GameEvents.emit('grid:updated');
   GameEvents.emit('battle:updated');
@@ -318,13 +324,11 @@ export function performSwipe(direction) {
     GameEvents.emit('grid:deadlock');
   }
 }
-
 /**
  * Проверяет, остались ли на поле 4×4 свободные клетки или возможные слияния.
- * @returns {boolean} true, если игрок может сделать хотя бы один ход
  */
 export function hasAvailableMoves() {
-  const tiles = GameState.grid?.tiles || [];
+  const tiles = getState().grid?.tiles || [];
   if (tiles.length < GRID_SIZE * GRID_SIZE) return true;
 
   const map = Array.from({ length: GRID_SIZE }, () => Array(GRID_SIZE).fill(0));
@@ -342,81 +346,95 @@ export function hasAvailableMoves() {
 }
 
 /** Сохраняет копию состояния сетки и таймера босса перед ходом */
-function saveUndoSnapshot() {
+function saveUndoSnapshot(st) {
   return {
-    tiles: (GameState.grid?.tiles || []).map((t) => ({ ...t })),
-    bossSwipesLeft: GameState.battle?.bossSwipesLeft ?? null
+    tiles: (st.grid?.tiles || []).map((t) => ({ ...t })),
+    bossCountdown: st.battle?.bossCountdown ?? null
   };
 }
 
 /** Диспетчер тактических приёмов под полем 4×4 */
 function handleTacticAction(type) {
   if (gridRuntime.isInputLocked) return;
-  const scrolls = GameState.resources?.scrolls || 0;
-  if (scrolls <= 0) {
-    GameEvents.emit('ui:toast', { textKey: 'toast_no_scrolls' });
-    return;
-  }
+  const st = getState();
+  if ((st.resources?.scrolls || 0) <= 0) return;
 
   if (type === 'undo') applyUndoTactic();
   else if (type === 'swap') toggleSwapTactic();
-  else if (type === 'cleanse') applyCleanseTactic();
+  else if (type === 'purge') applyPurgeTactic();
 }
 
 /** Тактика «Отмена»: откат свайпа + возврат 1 хода таймера Босса */
 function applyUndoTactic() {
-  const snap = GameState.grid?.history;
-  if (!snap) {
-    GameEvents.emit('ui:toast', { textKey: 'toast_nothing_to_undo' });
-    return;
-  }
-  if (!StateMutators?.spendScroll?.(1)) return;
+  const st = getState();
+  const snap = st.grid?.history;
+  if (!snap || (st.resources?.scrolls || 0) <= 0) return;
 
-  GameState.grid.tiles = snap.tiles.map((t) => ({ ...t, justMerged: false, justSpawned: false }));
-  GameState.grid.history = null;
-  if (GameState.battle && snap.bossSwipesLeft !== null) {
-    GameState.battle.bossSwipesLeft = snap.bossSwipesLeft;
-  }
-  GameEvents.emit('grid:updated');
+  mutateState((d) => {
+    d.resources.scrolls -= 1;
+    d.grid.tiles = snap.tiles.map((t) => ({ ...t, justMerged: false, justSpawned: false }));
+    d.grid.history = null;
+    if (d.battle && snap.bossCountdown !== null) {
+      d.battle.bossCountdown = snap.bossCountdown;
+    }
+  }, 'grid:updated');
+
+  GameEvents.emit('resources:updated');
   GameEvents.emit('battle:updated');
 }
 
 /** Тактика «Рокировка»: включает выбор 2 плиток для обмена местами */
 function toggleSwapTactic() {
-  if ((GameState.grid?.tiles?.length || 0) < 2) return;
+  const tiles = getState().grid?.tiles || [];
+  if (tiles.length < 2) return;
   gridRuntime.isSwapMode = !gridRuntime.isSwapMode;
-  GameState.grid.swapSourceId = null;
-  GameEvents.emit('grid:updated');
-  if (gridRuntime.isSwapMode) {
-    GameEvents.emit('ui:toast', { textKey: 'toast_select_two_tiles' });
-  }
+  mutateState((d) => { d.grid.swapSourceId = null; }, 'grid:updated');
 }
 
 /** Завершает обмен двух выбранных плиток и списывает 1 свиток */
 function executeTileSwap(firstId, secondId) {
-  const tiles = GameState.grid?.tiles || [];
+  const st = getState();
+  const tiles = st.grid?.tiles || [];
   const a = tiles.find((t) => t.id === firstId);
   const b = tiles.find((t) => t.id === secondId);
   gridRuntime.isSwapMode = false;
-  GameState.grid.swapSourceId = null;
 
-  if (!a || !b || !StateMutators?.spendScroll?.(1)) {
-    GameEvents.emit('grid:updated');
+  if (!a || !b || (st.resources?.scrolls || 0) <= 0) {
+    mutateState((d) => { d.grid.swapSourceId = null; }, 'grid:updated');
     return;
   }
-  [a.row, b.row] = [b.row, a.row];
-  [a.col, b.col] = [b.col, a.col];
-  GameEvents.emit('grid:updated');
+
+  mutateState((d) => {
+    d.resources.scrolls -= 1;
+    d.grid.swapSourceId = null;
+    const tileA = d.grid.tiles.find((t) => t.id === firstId);
+    const tileB = d.grid.tiles.find((t) => t.id === secondId);
+    if (tileA && tileB) {
+      [tileA.row, tileB.row] = [tileB.row, tileA.row];
+      [tileA.col, tileB.col] = [tileB.col, tileA.col];
+    }
+  }, 'grid:updated');
+
+  GameEvents.emit('resources:updated');
 }
 
 /** Тактика «Очищение и Казнь»: удаляет самую слабую плитку и снимает дебаффы */
-function applyCleanseTactic() {
-  const tiles = GameState.grid?.tiles || [];
-  if (tiles.length === 0 || !StateMutators?.spendScroll?.(1)) return;
+function applyPurgeTactic() {
+  const st = getState();
+  const tiles = st.grid?.tiles || [];
+  if (tiles.length === 0 || (st.resources?.scrolls || 0) <= 0) return;
 
   const weakest = [...tiles].sort((a, b) => a.rank - b.rank)[0];
-  GameState.grid.tiles = tiles.filter((t) => t.id !== weakest.id);
-  StateMutators?.cleanseAndHeal?.(0.1);
-  GameEvents.emit('grid:updated');
+  mutateState((d) => {
+    d.resources.scrolls -= 1;
+    d.grid.tiles = d.grid.tiles.filter((t) => t.id !== weakest.id);
+    if (d.battle) {
+      d.battle.debuffs = [];
+      const maxHp = d.battle.heroMaxHp || 120;
+      d.battle.heroHp = Math.min(maxHp, (d.battle.heroHp || maxHp) + Math.round(maxHp * 0.1));
+    }
+  }, 'grid:updated');
+
+  GameEvents.emit('resources:updated');
   GameEvents.emit('battle:updated');
 }

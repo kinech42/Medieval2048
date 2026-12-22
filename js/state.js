@@ -4,24 +4,22 @@
  */
 
 import {
-  COMMANDERS,
+  GAME_CONFIG,
+  LEADERS,
   RANKS,
   UNIT_CARDS,
-  BUILDINGS,
+  CITADEL_BUILDINGS,
   CHAPTERS,
   ACHIEVEMENTS,
-  DAILY_VOW,
-  ECONOMY
+  VOW_30_DAYS
 } from './config.js';
 
-// Ключи и параметры безопасного хранения в localStorage
-const SAVE_KEY = 'citadel_darkness_save_v2';
-const BACKUP_KEY = 'citadel_save_backup';
-const SAVE_VERSION = 2;
-const SAVE_THROTTLE_MS = 1500;
-const MAX_OFFLINE_SEC = 28800; // Максимум 8 часов офлайн-накопления Алтаря Тьмы
+const SAVE_KEY = GAME_CONFIG.saveKey || 'citadel_darkness_save_v2';
+const BACKUP_KEY = GAME_CONFIG.backupSaveKey || 'citadel_save_backup';
+const SAVE_VERSION = GAME_CONFIG.saveVersion || 2;
+const SAVE_THROTTLE_MS = GAME_CONFIG.saveThrottleMs || 1500;
+const MAX_OFFLINE_SEC = GAME_CONFIG.altarOfflineCapSec || 28800;
 
-// Внутренние переменные состояния и троттлинга
 let currentState = null;
 let saveTimerId = null;
 let pendingSave = false;
@@ -32,7 +30,6 @@ let pendingSave = false;
 const eventListeners = new Map();
 
 export const GameEvents = {
-  // Подписка на событие; возвращает функцию отписки
   on(eventName, handler) {
     if (!eventListeners.has(eventName)) {
       eventListeners.set(eventName, new Set());
@@ -41,15 +38,11 @@ export const GameEvents = {
     return () => this.off(eventName, handler);
   },
 
-  // Отписка от события
   off(eventName, handler) {
     const handlers = eventListeners.get(eventName);
-    if (handlers) {
-      handlers.delete(handler);
-    }
+    if (handlers) handlers.delete(handler);
   },
 
-  // Генерация события с передачей полезной нагрузки
   emit(eventName, payload) {
     const handlers = eventListeners.get(eventName);
     if (!handlers) return;
@@ -62,8 +55,9 @@ export const GameEvents = {
     });
   }
 };
+
 /**
- * Быстрый 32-битный хеш FNV-1a для проверки целостности сохранений от ручной подделки
+ * Быстрый 32-битный хеш FNV-1a для проверки целостности сохранений
  */
 function computeChecksum(dataObject) {
   const str = JSON.stringify(dataObject);
@@ -76,7 +70,7 @@ function computeChecksum(dataObject) {
 }
 
 /**
- * Очистка пользовательского текста (позывной, девиз) от опасных символов
+ * Очистка пользовательского текста от опасных символов (защита от XSS)
  */
 export function sanitizeUserText(raw, maxLen = 16, fallback = 'Lord') {
   if (typeof raw !== 'string') return fallback;
@@ -93,11 +87,12 @@ export function createDefaultState() {
   const equippedCards = {};
   const unlockedCards = {};
 
-  // Инициализация 11 рангов армии базовыми слотами и стартовыми бойцами
-  Object.keys(RANKS || {}).forEach((rankKey) => {
-    slotLevels[rankKey] = 1;
-    const defaultCardId = `unit_${rankKey}_base`;
-    equippedCards[rankKey] = defaultCardId;
+  (RANKS || []).forEach((rObj) => {
+    const rankNum = rObj.rank;
+    slotLevels[rankNum] = 1;
+    const baseCard = (UNIT_CARDS || []).find((c) => c.rank === rankNum && c.rarity === 'common');
+    const defaultCardId = baseCard ? baseCard.id : `u${rankNum}_base`;
+    equippedCards[rankNum] = defaultCardId;
     unlockedCards[defaultCardId] = { stars: 1, shards: 0 };
   });
 
@@ -108,36 +103,37 @@ export function createDefaultState() {
     profile: {
       callsign: 'Владыка Пепла',
       motto: 'Тьма ведёт нас к победе',
-      emblemId: 'emblem_1',
+      emblemId: 'crest_crow',
       lordLevel: 1,
       lordXp: 0,
-      permanentBonusPct: 0
+      permanentBonusPct: 0,
+      weeklyGlory: 0
     },
     resources: { gold: 250, darkShards: 15, ingots: 0, scrolls: 2 },
     commanders: {
-      activeId: 'mordred',
+      activeId: LEADERS[0]?.id || 'mordred',
       unlocked: { mordred: true },
       shards: { malakor: 0, astrid: 0, cassian: 0 }
     },
     army: { slotLevels, equippedCards, unlockedCards },
-    buildings: { keep: 1, altar: 1, trainingGround: 1, archiveTower: 1 },
+    buildings: { keep: 1, altar: 1, parade: 1, archivist: 1 },
     altar: { lastCollectAt: now, storedShards: 0 },
     campaign: { chapter: 1, wave: 1, darkSeal: 0, endlessBestWave: 0 },
     vow: { day: 0, lastClaimDate: '', permanentVowBonusPct: 0 },
     ads: { dateKey: '', dailyChargesUsed: 0 },
     pity: { veteranChest: 0, darkReliquary: 0 },
     stats: {
-      wavesCleared: 0, bossesDefeated: 0, endlessMaxWave: 0, maxRankReached: 2,
-      totalMerges: 0, warCries: 0, goldEarned: 250, shardsEarned: 15,
-      flawlessWins: 0, chestsOpened: 0, questsCompleted: 0, arenaWins: 0
+      totalWaves: 0, totalBosses: 0, maxSiegeWave: 0, maxRank: 2,
+      totalMerges: 0, totalWarCries: 0, totalGold: 250, shardsEarned: 15,
+      flawlessWins: 0, chestsOpened: 0, totalQuests: 0, arenaWins: 0
     },
     achievements: {},
+    ui: { activeScreen: 'citadel' },
     battle: null
   };
 }
-
 /**
- * Проверяет контрольную сумму и безопасно обновляет структуру старого сохранения
+ * Проверяет контрольную сумму и безопасно обновляет структуру сохранения
  */
 export function migrateSave(rawWrapper) {
   if (!rawWrapper || typeof rawWrapper !== 'object' || !rawWrapper.data) return null;
@@ -165,9 +161,11 @@ export function migrateSave(rawWrapper) {
     campaign: { ...base.campaign, ...(data.campaign || {}) },
     vow: { ...base.vow, ...(data.vow || {}) },
     stats: { ...base.stats, ...(data.stats || {}) },
-    achievements: { ...(data.achievements || {}) }
+    achievements: { ...(data.achievements || {}) },
+    ui: { ...base.ui, ...(data.ui || {}) }
   };
 }
+
 /**
  * Загружает состояние из основного или резервного ключа localStorage
  */
@@ -192,6 +190,8 @@ export function loadState() {
   return currentState;
 }
 
+export const initState = loadState;
+
 /**
  * Немедленно записывает состояние в основной и резервный ключи с хешем
  */
@@ -203,22 +203,28 @@ export function flushSave() {
     saveTimerId = null;
   }
   currentState.updatedAt = Date.now();
-  const payload = JSON.stringify({
+  const wrapper = {
     data: currentState,
     checksum: computeChecksum(currentState)
-  });
+  };
   try {
+    const payload = JSON.stringify(wrapper);
     localStorage.setItem(SAVE_KEY, payload);
     localStorage.setItem(BACKUP_KEY, payload);
+    GameEvents.emit('save:synced', wrapper);
   } catch (err) {
     console.error('[State] Ошибка записи сохранения в localStorage:', err);
   }
 }
 
 /**
- * Отложенное сохранение с троттлингом 1.5 сек для защиты производительности
+ * Отложенное сохранение с троттлингом 1.5 сек (или немедленное при immediate = true)
  */
-export function scheduleSave() {
+export function saveGame(immediate = false) {
+  if (immediate) {
+    flushSave();
+    return;
+  }
   pendingSave = true;
   if (saveTimerId) return;
   saveTimerId = setTimeout(() => {
@@ -226,6 +232,8 @@ export function scheduleSave() {
     if (pendingSave) flushSave();
   }, SAVE_THROTTLE_MS);
 }
+
+export const scheduleSave = () => saveGame(false);
 
 /**
  * Разрешение конфликта между локальным и облачным сейвом по updatedAt
@@ -242,29 +250,21 @@ export function mergeCloudSave(cloudRaw) {
   return currentState;
 }
 
-/**
- * Возвращает текущее состояние (автоматически инициализируя при первом вызове)
- */
 export function getState() {
-  if (!currentState) {
-    loadState();
-  }
+  if (!currentState) loadState();
   return currentState;
 }
 
-/**
- * Безопасно применяет изменения к состоянию, планирует сохранение и оповещает UI
- */
 export function mutateState(mutatorFn, emitEvent = 'state:changed') {
   const st = getState();
   mutatorFn(st);
-  scheduleSave();
+  saveGame(false);
   GameEvents.emit(emitEvent, st);
   return st;
 }
 
 /**
- * Рассчитывает накопленные в Алтаре Тьмы Осколки (с жёстким лимитом 8 часов)
+ * Рассчитывает накопленные в Алтаре Тьмы Осколки (лимит 8 часов)
  */
 export function getAltarPendingShards() {
   const st = getState();
@@ -275,21 +275,17 @@ export function getAltarPendingShards() {
   return Math.min(shardsPerHour * 8, (st.altar.storedShards || 0) + generated);
 }
 
-/**
- * Сбор накопленных Осколков Тьмы из Алтаря
- */
 export function collectAltarShards() {
   const amount = getAltarPendingShards();
   if (amount <= 0) return 0;
   mutateState((st) => {
     st.resources.darkShards += amount;
-    st.stats.shardsEarned += amount;
+    st.stats.shardsEarned = (st.stats.shardsEarned || 0) + amount;
     st.altar.storedShards = 0;
     st.altar.lastCollectAt = Date.now();
   }, 'resources:updated');
   return amount;
 }
-
 /**
  * Начисляет опыт Лорда и повышает уровень (+1% постоянного Вдохновения за уровень)
  */
@@ -297,12 +293,12 @@ export function addLordXp(xpAmount) {
   if (xpAmount <= 0) return;
   mutateState((st) => {
     st.profile.lordXp += Math.floor(xpAmount);
-    let nextReq = st.profile.lordLevel * 120;
+    let nextReq = 120 + (st.profile.lordLevel - 1) * 45;
     while (st.profile.lordXp >= nextReq) {
       st.profile.lordXp -= nextReq;
       st.profile.lordLevel += 1;
       st.profile.permanentBonusPct = st.profile.lordLevel - 1;
-      nextReq = st.profile.lordLevel * 120;
+      nextReq = 120 + (st.profile.lordLevel - 1) * 45;
     }
   }, 'profile:updated');
 }
@@ -337,18 +333,18 @@ export function claimDailyVow() {
 
   mutateState((st) => {
     const nextDay = Math.min(30, (st.vow.day || 0) + 1);
-    const isJubilee = [7, 14, 21, 28, 30].includes(nextDay);
-    const dayCfg = Array.isArray(DAILY_VOW) ? DAILY_VOW[nextDay - 1] : null;
+    const dayCfg = (VOW_30_DAYS || []).find((d) => d.day === nextDay) || null;
+    const isJubilee = dayCfg ? Boolean(dayCfg.isMilestone) : [7, 14, 21, 28, 30].includes(nextDay);
 
-    const goldGain = dayCfg?.gold ?? nextDay * 75;
-    const shardsGain = dayCfg?.shards ?? (isJubilee ? 25 : 5);
-    const ingotsGain = dayCfg?.ingots ?? (isJubilee ? 10 : 0);
+    const goldGain = dayCfg?.reward?.gold ?? (isJubilee ? 0 : nextDay * 75);
+    const shardsGain = dayCfg?.reward?.shards ?? (isJubilee ? 50 : 15);
+    const ingotsGain = dayCfg?.reward?.ingots ?? (isJubilee ? 8 : 0);
 
     st.resources.gold += goldGain;
     st.resources.darkShards += shardsGain;
     st.resources.ingots += ingotsGain;
-    st.stats.goldEarned += goldGain;
-    st.stats.shardsEarned += shardsGain;
+    st.stats.totalGold = (st.stats.totalGold || 0) + goldGain;
+    st.stats.shardsEarned = (st.stats.shardsEarned || 0) + shardsGain;
 
     st.vow.day = nextDay;
     st.vow.lastClaimDate = todayKey;
@@ -377,38 +373,39 @@ export function incrementStat(statKey, value = 1, mode = 'add') {
 }
 
 /**
- * Выдаёт награду за достижение следующей ступени достижения (Бронза -> Обсидиан)
+ * Выдаёт награду за достижение следующей ступени (Бронза -> Серебро -> Золото -> Обсидиан)
  */
 export function claimAchievement(achievementId) {
-  const cfg = ACHIEVEMENTS?.[achievementId];
+  const cfg = (ACHIEVEMENTS || []).find((a) => a.id === achievementId);
   if (!cfg || !Array.isArray(cfg.tiers)) return null;
 
   let claimedData = null;
   mutateState((st) => {
     const currentTier = st.achievements[achievementId] || 0;
-    const nextTierCfg = cfg.tiers[currentTier];
-    if (!nextTierCfg) return;
+    const targetVal = cfg.tiers[currentTier];
+    const rewardShards = cfg.rewards?.[currentTier] || 0;
+    if (targetVal === undefined) return;
 
     const currentVal = st.stats[cfg.statKey] || 0;
-    if (currentVal < nextTierCfg.target) return;
+    if (currentVal < targetVal) return;
 
     st.achievements[achievementId] = currentTier + 1;
-    st.resources.gold += nextTierCfg.gold || 0;
-    st.resources.darkShards += nextTierCfg.shards || 0;
-    st.resources.ingots += nextTierCfg.ingots || 0;
-    claimedData = { achievementId, tier: currentTier + 1, reward: nextTierCfg };
+    st.resources.darkShards += rewardShards;
+    st.stats.shardsEarned = (st.stats.shardsEarned || 0) + rewardShards;
+    claimedData = { achievementId, tier: currentTier + 1, shards: rewardShards };
   }, 'achievement:claimed');
 
   if (claimedData) addLordXp(60);
   return claimedData;
 }
+
 /**
- * Прокачивает уровень слота Казарм (Ур. 1 -> 30, цена 50 * 1.22^(Ур-1))
+ * Прокачивает уровень слота Казарм (Ур. 1 -> 30)
  */
 export function upgradeSlot(rankKey) {
   const st = getState();
   const currentLvl = st.army.slotLevels[rankKey] || 1;
-  if (currentLvl >= 30) return false;
+  if (currentLvl >= (GAME_CONFIG.slotMaxLevel || 30)) return false;
 
   const cost = Math.round(50 * Math.pow(1.22, currentLvl - 1));
   if (st.resources.gold < cost) return false;
@@ -426,10 +423,13 @@ export function upgradeSlot(rankKey) {
 export function upgradeBuilding(buildingId) {
   const st = getState();
   const currentLvl = st.buildings[buildingId] || 1;
-  const maxLvl = BUILDINGS?.[buildingId]?.maxLevel || 15;
+  const bldCfg = (CITADEL_BUILDINGS || []).find((b) => b.id === buildingId);
+  const maxLvl = bldCfg?.maxLevel || 10;
   if (currentLvl >= maxLvl) return false;
 
-  const cost = Math.round(150 * Math.pow(1.45, currentLvl - 1));
+  const baseCost = bldCfg?.baseGoldCost || 180;
+  const growth = bldCfg?.costGrowth || 1.42;
+  const cost = Math.round(baseCost * Math.pow(growth, currentLvl - 1));
   if (st.resources.gold < cost) return false;
 
   mutateState((draft) => {
@@ -458,17 +458,17 @@ export function smeltFragments(cardId) {
  * Завершает боевой забег: при поражении сохраняет 70% заработанного золота
  */
 export function finishBattleRun({ victory, goldLoot = 0, shardsLoot = 0, xpLoot = 0 }) {
-  const goldMultiplier = victory ? 1.0 : 0.7;
+  const goldMultiplier = victory ? 1.0 : (GAME_CONFIG.defeatGoldKeepRatio || 0.7);
   const finalGold = Math.floor(goldLoot * goldMultiplier);
   const finalShards = Math.floor(shardsLoot);
 
   mutateState((st) => {
     st.resources.gold += finalGold;
     st.resources.darkShards += finalShards;
-    st.stats.goldEarned += finalGold;
-    st.stats.shardsEarned += finalShards;
+    st.stats.totalGold = (st.stats.totalGold || 0) + finalGold;
+    st.stats.shardsEarned = (st.stats.shardsEarned || 0) + finalShards;
     if (victory && st.battle?.flawless) {
-      st.stats.flawlessWins += 1;
+      st.stats.flawlessWins = (st.stats.flawlessWins || 0) + 1;
     }
     st.battle = null;
   }, 'battle:finished');
