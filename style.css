@@ -1,5 +1,5 @@
 /* ==========================================================================
-   2048: ЦИТАДЕЛЬ ТЬМЫ — Готический 2.5D-скелет по референсам (style.css)
+   2048: ЦИТАДЕЛЬ ТЬМЫ — Готический 2.5D-интерфейс и графические фоны (style.css)
    ========================================================================== */
 
 :root {
@@ -9,6 +9,10 @@
   --bg-stone-light: #272334;
   --bg-panel: rgba(18, 15, 25, 0.95);
   --bg-parchment: #d8c7a3;
+
+  --bg-citadel-img: url('assets/bg/citadel.jpg');
+  --bg-battle-hall-img: url('assets/bg/battle_hall.jpg');
+  --bg-arena-img: url('assets/bg/arena_ch1.jpg');
 
   --border-iron: #3e3a4d;
   --border-bronze: #856334;
@@ -115,11 +119,7 @@ html, body {
   flex-shrink: 0;
 }
 
-.hud-left-group, .hud-right-group {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
+.hud-left-group, .hud-right-group { display: flex; align-items: center; gap: 8px; }
 
 .hud-profile-btn {
   display: flex;
@@ -221,8 +221,9 @@ html, body {
   background: linear-gradient(180deg, rgba(220, 169, 74, 0.22) 0%, rgba(18, 15, 25, 0.95) 100%);
   box-shadow: inset 0 3px 0 var(--accent-gold);
 }
+
 /* ==========================================================================
-   ГОТИЧЕСКИЕ КНОПКИ И ПАНОРАМНЫЙ ЭКРАН «ЦИТАДЕЛЬ» (РЕФЕРЕНС)
+   ГОТИЧЕСКИЕ КНОПКИ И ПАНОРАМНЫЙ ЭКРАН «ЦИТАДЕЛЬ» С ФОНОМ citadel.jpg
    ========================================================================== */
 
 .btn, .btn-gothic {
@@ -268,27 +269,28 @@ html, body {
   font-weight: 900;
 }
 
-/* Панорамный двор Цитадели (без текстур — схематичный силуэт замка и пины) */
 .screen--citadel {
   position: relative;
-  background:
-    radial-gradient(circle at 54% 38%, rgba(124, 58, 237, 0.24) 0%, transparent 45%),
-    linear-gradient(180deg, #161324 0%, #221c33 55%, #110e17 100%);
-  padding: 10px 14px;
+  background: #0d0a14;
+  padding: 8px 12px;
 }
 
 .citadel-panorama {
   position: relative;
   width: 100%;
   height: 100%;
-  border: 1px solid var(--border-iron);
+  border: 1.5px solid var(--border-bronze);
   border-radius: var(--radius-lg);
-  background:
-    radial-gradient(ellipse at 52% 62%, #2c243d 0%, #14111d 72%);
+  background-color: #14111d;
+  background-image:
+    radial-gradient(ellipse at 50% 45%, rgba(12, 10, 18, 0.12) 0%, rgba(8, 6, 12, 0.72) 100%),
+    var(--bg-citadel-img);
+  background-size: cover;
+  background-position: center center;
+  box-shadow: inset 0 0 36px rgba(0, 0, 0, 0.78);
   overflow: hidden;
 }
 
-/* Левая колонка режимов (Проклятый Разлом, Бесконечная Осада, Задания Лорда) */
 .citadel-left-dock {
   position: absolute;
   left: 12px;
@@ -306,13 +308,14 @@ html, body {
   align-items: center;
   gap: 9px;
   padding: 8px 10px;
-  background: linear-gradient(90deg, rgba(24, 20, 34, 0.96) 0%, rgba(36, 30, 50, 0.88) 100%);
+  background: linear-gradient(90deg, rgba(20, 16, 30, 0.94) 0%, rgba(34, 28, 48, 0.86) 100%);
   border: 1px solid var(--border-bronze);
   border-left: 3px solid var(--accent-gold);
   border-radius: var(--radius-sm);
   color: var(--text-main);
   text-align: left;
   cursor: pointer;
+  backdrop-filter: blur(3px);
 }
 
 .mode-banner-btn:hover { border-color: var(--accent-gold); transform: translateX(2px); }
@@ -331,7 +334,6 @@ html, body {
   font-size: 10px;
   font-weight: 900;
 }
-
 /* Интерактивные пины 4 построек на панораме замка */
 .citadel-pin {
   position: absolute;
@@ -341,12 +343,13 @@ html, body {
   align-items: center;
   gap: 4px;
   padding: 6px 12px;
-  background: rgba(16, 13, 24, 0.92);
+  background: rgba(16, 13, 24, 0.9);
   border: 1px solid var(--border-gold);
   border-radius: var(--radius-sm);
   color: var(--text-main);
   cursor: pointer;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.8);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.85);
+  backdrop-filter: blur(2px);
   z-index: 8;
 }
 
@@ -367,10 +370,11 @@ html, body {
   flex-direction: column;
   gap: 7px;
   padding: 10px;
-  background: rgba(15, 12, 22, 0.95);
+  background: rgba(15, 12, 22, 0.94);
   border: 2px solid var(--border-bronze);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-heavy);
+  backdrop-filter: blur(3px);
   z-index: 10;
 }
 
@@ -395,12 +399,17 @@ html, body {
 }
 
 /* ==========================================================================
-   ЭКРАН БОЯ: ВЕРХНИЙ HUD, 2.5D-ДОСКА 4x4, ПОЛКОВОДЕЦ С ДУГОЙ И ТАКТИКА
+   ЭКРАН БОЯ: ВЕРХНИЙ HUD, ФОН battle_hall.jpg И 2.5D-ДОСКА 4x4
    ========================================================================== */
 
 .screen--battle {
   position: relative;
-  background: radial-gradient(circle at 50% 42%, #292136 0%, #0d0b12 85%);
+  background-color: #0d0b12;
+  background-image:
+    radial-gradient(circle at 50% 45%, rgba(12, 10, 18, 0.25) 0%, rgba(7, 6, 11, 0.85) 100%),
+    var(--bg-battle-hall-img);
+  background-size: cover;
+  background-position: center center;
   padding: 0;
 }
 
@@ -411,18 +420,13 @@ html, body {
   gap: 8px;
   height: 46px;
   padding: 0 12px;
-  background: linear-gradient(180deg, #272133 0%, #120f1a 100%);
+  background: linear-gradient(180deg, rgba(39, 33, 51, 0.96) 0%, rgba(18, 15, 26, 0.96) 100%);
   border-bottom: 2px solid var(--border-bronze);
   z-index: 20;
   flex-shrink: 0;
 }
 
-.battle-hero-mini {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 175px;
-}
+.battle-hero-mini { display: flex; align-items: center; gap: 8px; min-width: 175px; }
 
 .battle-hero-mini__icon {
   width: 34px;
@@ -481,7 +485,7 @@ html, body {
   align-items: center;
   gap: 6px;
   padding: 4px 12px;
-  background: rgba(127, 29, 29, 0.45);
+  background: rgba(127, 29, 29, 0.72);
   border: 1px solid #f87171;
   border-radius: var(--radius-sm);
   color: #fecaca;
@@ -491,7 +495,7 @@ html, body {
 
 .army-counter-pill {
   padding: 4px 10px;
-  background: #14111d;
+  background: rgba(20, 17, 29, 0.92);
   border: 1px solid var(--border-bronze);
   border-radius: var(--radius-sm);
   font-size: 11px;
@@ -499,7 +503,6 @@ html, body {
   color: var(--accent-gold);
 }
 
-/* Центральная сцена с перспективной 2.5D-доской 4x4 */
 .battle-arena-stage {
   position: relative;
   flex: 1;
@@ -513,29 +516,16 @@ html, body {
 .board-25d-frame {
   position: relative;
   padding: 12px;
-  background: linear-gradient(160deg, #342f3d 0%, #1a1721 100%);
+  background: linear-gradient(160deg, rgba(52, 47, 61, 0.94) 0%, rgba(26, 23, 33, 0.96) 100%);
   border: 4px solid #595066;
   border-radius: 12px;
-  box-shadow: 0 22px 45px rgba(0, 0, 0, 0.9), inset 0 0 18px rgba(0, 0, 0, 0.85);
+  box-shadow: 0 22px 45px rgba(0, 0, 0, 0.92), inset 0 0 18px rgba(0, 0, 0, 0.85);
   transform: rotateX(14deg) translateY(-10px);
   transform-style: preserve-3d;
 }
 
-.grid-wrapper {
-  position: relative;
-  width: min(50vh, 330px);
-  height: min(50vh, 330px);
-  touch-action: none;
-}
-
-.grid-cells-bg {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  grid-template-rows: repeat(4, 1fr);
-  gap: var(--cell-gap);
-  width: 100%;
-  height: 100%;
-}
+.grid-wrapper { position: relative; width: min(50vh, 330px); height: min(50vh, 330px); touch-action: none; }
+.grid-cells-bg { display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(4, 1fr); gap: var(--cell-gap); width: 100%; height: 100%; }
 
 .rune-cell {
   position: relative;
@@ -548,16 +538,10 @@ html, body {
   justify-content: center;
 }
 
-.rune-cell::after {
-  content: "ᛟ";
-  font-size: 20px;
-  color: rgba(168, 159, 181, 0.14);
-}
-
+.rune-cell::after { content: "ᛟ"; font-size: 20px; color: rgba(168, 159, 181, 0.14); }
 .grid-tiles-layer, .vfx-canvas { position: absolute; inset: 0; pointer-events: none; }
-
 /* ==========================================================================
-   2.5D-ФИГУРКИ НА ПЛИТКАХ, ДУГА ЯРОСТИ ПОЛКОВОДЦА, ТАКТИКА И АВТОБОЙ
+   2.5D-ФИГУРКИ, ДУГА ЯРОСТИ ПОЛКОВОДЦА, ТАКТИКА И АРЕНА АВТОБОЯ
    ========================================================================== */
 
 .unit-tile {
@@ -587,17 +571,10 @@ html, body {
 }
 
 .unit-tile[data-rank="128"] .unit-tile__pedestal,
-.unit-tile[data-rank="256"] .unit-tile__pedestal {
-  border-color: var(--accent-gold);
-  box-shadow: 0 0 16px rgba(243, 193, 92, 0.65);
-}
-
+.unit-tile[data-rank="256"] .unit-tile__pedestal { border-color: var(--accent-gold); box-shadow: 0 0 16px rgba(243, 193, 92, 0.65); }
 .unit-tile[data-rank="512"] .unit-tile__pedestal,
 .unit-tile[data-rank="1024"] .unit-tile__pedestal,
-.unit-tile[data-rank="2048"] .unit-tile__pedestal {
-  border-color: var(--accent-shard);
-  box-shadow: 0 0 18px rgba(168, 85, 247, 0.75);
-}
+.unit-tile[data-rank="2048"] .unit-tile__pedestal { border-color: var(--accent-shard); box-shadow: 0 0 18px rgba(168, 85, 247, 0.75); }
 
 .unit-tile__glyph { font-size: 24px; filter: drop-shadow(0 3px 3px #000); }
 .unit-tile__sprite { width: 92%; height: 92%; object-fit: contain; transform: translateY(-4px); }
@@ -619,130 +596,31 @@ html, body {
 
 .unit-tile.is-selected .unit-tile__pedestal { border-color: var(--accent-frost); box-shadow: 0 0 14px var(--accent-frost); }
 
-/* Левый нижний угол боя: Портрет Полководца + Дуговая шкала Ярости + Ульта */
-.battle-commander-corner {
-  position: absolute;
-  left: 10px;
-  bottom: 8px;
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
-  z-index: 25;
-}
+.battle-commander-corner { position: absolute; left: 10px; bottom: 8px; display: flex; align-items: flex-end; gap: 8px; z-index: 25; }
+.commander-portrait-box { position: relative; width: 132px; background: linear-gradient(180deg, rgba(39, 32, 51, 0.95) 0%, rgba(18, 14, 26, 0.98) 100%); border: 2px solid var(--border-bronze); border-radius: 10px 10px 6px 6px; padding: 6px; box-shadow: var(--shadow-heavy); }
+.commander-silhouette { height: 76px; display: flex; align-items: center; justify-content: center; font-size: 46px; background: radial-gradient(circle, rgba(185, 28, 28, 0.25) 0%, transparent 75%); }
+.commander-nameplate { text-align: center; font-size: 9px; font-weight: 900; color: var(--accent-gold); margin-top: 2px; }
+.rage-arc-svg { position: absolute; right: -22px; top: -8px; width: 44px; height: 116px; pointer-events: none; }
 
-.commander-portrait-box {
-  position: relative;
-  width: 132px;
-  background: linear-gradient(180deg, #272033 0%, #120e1a 100%);
-  border: 2px solid var(--border-bronze);
-  border-radius: 10px 10px 6px 6px;
-  padding: 6px;
-  box-shadow: var(--shadow-heavy);
-}
-
-.commander-silhouette {
-  height: 76px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 46px;
-  background: radial-gradient(circle, rgba(185, 28, 28, 0.25) 0%, transparent 75%);
-}
-
-.commander-nameplate {
-  text-align: center;
-  font-size: 9px;
-  font-weight: 900;
-  color: var(--accent-gold);
-  margin-top: 2px;
-}
-
-.rage-arc-svg {
-  position: absolute;
-  right: -22px;
-  top: -8px;
-  width: 44px;
-  height: 116px;
-  pointer-events: none;
-}
-
-.ult-orb-btn {
-  width: 58px;
-  height: 58px;
-  border-radius: 50%;
-  background: radial-gradient(circle, #7c2d12 0%, #270e07 85%);
-  border: 2px solid #f97316;
-  color: #ffedd5;
-  font-size: 10px;
-  font-weight: 900;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  box-shadow: 0 0 16px rgba(249, 115, 22, 0.45);
-}
-
+.ult-orb-btn { width: 58px; height: 58px; border-radius: 50%; background: radial-gradient(circle, #7c2d12 0%, #270e07 85%); border: 2px solid #f97316; color: #ffedd5; font-size: 10px; font-weight: 900; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 0 16px rgba(249, 115, 22, 0.45); }
 .ult-orb-btn:disabled { opacity: 0.45; box-shadow: none; cursor: not-allowed; }
 
-/* Нижняя тактическая панель боя (Отмена, Рокировка, Очищение, В АТАКУ!, Зелья) */
-.battle-bottom-dock {
-  position: absolute;
-  right: 12px;
-  bottom: 8px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  background: linear-gradient(180deg, rgba(28, 23, 38, 0.96) 0%, rgba(13, 11, 18, 0.98) 100%);
-  border: 2px solid var(--border-bronze);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-heavy);
-  z-index: 25;
-}
-
-.medallion-btn {
-  position: relative;
-  width: 46px;
-  height: 46px;
-  border-radius: 50%;
-  background: radial-gradient(circle, #382f47 0%, #171320 85%);
-  border: 2px solid var(--border-bronze);
-  color: var(--text-main);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  font-size: 15px;
-  cursor: pointer;
-}
-
+.battle-bottom-dock { position: absolute; right: 12px; bottom: 8px; display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: linear-gradient(180deg, rgba(28, 23, 38, 0.96) 0%, rgba(13, 11, 18, 0.98) 100%); border: 2px solid var(--border-bronze); border-radius: var(--radius-md); box-shadow: var(--shadow-heavy); z-index: 25; }
+.medallion-btn { position: relative; width: 46px; height: 46px; border-radius: 50%; background: radial-gradient(circle, #382f47 0%, #171320 85%); border: 2px solid var(--border-bronze); color: var(--text-main); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 15px; cursor: pointer; }
 .medallion-btn span { font-size: 8px; font-weight: 800; color: var(--text-muted); margin-top: 1px; }
-.medallion-badge {
-  position: absolute;
-  right: -3px;
-  bottom: -2px;
-  padding: 1px 4px;
-  background: #0b0910;
-  border: 1px solid var(--accent-gold);
-  border-radius: 6px;
-  font-size: 9px;
-  font-weight: 900;
-  color: var(--accent-gold);
-}
+.medallion-badge { position: absolute; right: -3px; bottom: -2px; padding: 1px 4px; background: #0b0910; border: 1px solid var(--accent-gold); border-radius: 6px; font-size: 9px; font-weight: 900; color: var(--accent-gold); }
+.btn--attack-hero { height: 48px; padding: 0 24px; font-size: 17px; letter-spacing: 1px; }
 
-.btn--attack-hero {
-  height: 48px;
-  padding: 0 24px;
-  font-size: 17px;
-  letter-spacing: 1px;
-}
-
-/* Оверлей автобоя стенка на стенку (image_KKsIzr.png) */
+/* Оверлей автобоя стенка на стенку с фоном арены текущей главы */
 .clash-stage-overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, #1b1626 0%, #2a2236 60%, #14101c 100%);
+  background-color: #14101c;
+  background-image:
+    linear-gradient(180deg, rgba(10, 8, 15, 0.72) 0%, rgba(10, 8, 15, 0.28) 50%, rgba(10, 8, 15, 0.78) 100%),
+    var(--bg-arena-img);
+  background-size: cover;
+  background-position: center center;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -750,179 +628,34 @@ html, body {
   z-index: 40;
 }
 
-.clash-battlefield {
-  flex: 1;
-  display: grid;
-  grid-template-columns: 1fr 80px 1fr;
-  align-items: center;
-  gap: 12px;
-}
+.clash-battlefield { flex: 1; display: grid; grid-template-columns: 1fr 80px 1fr; align-items: center; gap: 12px; }
+.clash-squad { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 14px; background: rgba(12, 10, 18, 0.76); border: 1px solid var(--border-bronze); border-radius: var(--radius-lg); backdrop-filter: blur(2px); }
+.clash-unit-token { padding: 8px 10px; background: rgba(35, 30, 48, 0.92); border: 1px solid var(--border-gold); border-radius: 8px; text-align: center; font-size: 11px; font-weight: 800; }
 
-.clash-squad {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-  padding: 14px;
-  background: rgba(12, 10, 18, 0.65);
-  border: 1px solid var(--border-iron);
-  border-radius: var(--radius-lg);
-}
-
-.clash-unit-token {
-  padding: 8px 10px;
-  background: #231e30;
-  border: 1px solid var(--border-gold);
-  border-radius: 8px;
-  text-align: center;
-  font-size: 11px;
-  font-weight: 800;
-}
-/* ==========================================================================
-   ЭКРАНЫ КАЗАРМ, КУЗНИЦЫ, МАГАЗИНА И МОДАЛЬНЫЕ ОКНА ПО РЕФЕРЕНСАМ
-   ========================================================================== */
-
-.screen--barracks, .screen--forge, .screen--shop {
-  padding: 10px 14px;
-  overflow-y: auto;
-  gap: 10px;
-}
-
-/* Казармы: ряд Полководцев + строки 11 рангов (значок ранга слева + 5 карточек) */
-.leaders-row-panel {
-  display: grid;
-  grid-template-columns: 74px repeat(4, 1fr);
-  gap: 8px;
-  padding: 8px;
-  background: rgba(18, 15, 26, 0.92);
-  border: 2px solid var(--border-bronze);
-  border-radius: var(--radius-md);
-}
-
-.rank-row-panel {
-  display: grid;
-  grid-template-columns: 74px repeat(5, 1fr);
-  gap: 8px;
-  padding: 7px 8px;
-  background: rgba(16, 13, 23, 0.9);
-  border: 1px solid var(--border-iron);
-  border-radius: var(--radius-md);
-}
-
-.rank-diamond-badge {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(145deg, #2c253b 0%, #16131f 100%);
-  border: 2px solid var(--border-gold);
-  border-radius: 10px;
-  font-size: 18px;
-  font-weight: 900;
-  color: var(--accent-gold);
-}
-
-.roster-card {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 4px;
-  padding: 7px;
-  background: linear-gradient(180deg, #272233 0%, #14111c 100%);
-  border: 1px solid var(--border-iron);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-
-.roster-card.is-equipped {
-  border: 2px solid var(--accent-gold);
-  box-shadow: 0 0 12px rgba(243, 193, 92, 0.3);
-}
-
+/* Экраны Казарм, Кузницы, Магазина и Модальные окна */
+.screen--barracks, .screen--forge, .screen--shop { padding: 10px 14px; overflow-y: auto; gap: 10px; }
+.leaders-row-panel { display: grid; grid-template-columns: 74px repeat(4, 1fr); gap: 8px; padding: 8px; background: rgba(18, 15, 26, 0.92); border: 2px solid var(--border-bronze); border-radius: var(--radius-md); }
+.rank-row-panel { display: grid; grid-template-columns: 74px repeat(5, 1fr); gap: 8px; padding: 7px 8px; background: rgba(16, 13, 23, 0.9); border: 1px solid var(--border-iron); border-radius: var(--radius-md); }
+.rank-diamond-badge { display: flex; flex-direction: column; align-items: center; justify-content: center; background: linear-gradient(145deg, #2c253b 0%, #16131f 100%); border: 2px solid var(--border-gold); border-radius: 10px; font-size: 18px; font-weight: 900; color: var(--accent-gold); }
+.roster-card { display: flex; flex-direction: column; justify-content: space-between; gap: 4px; padding: 7px; background: linear-gradient(180deg, #272233 0%, #14111c 100%); border: 1px solid var(--border-iron); border-radius: var(--radius-sm); cursor: pointer; }
+.roster-card.is-equipped { border: 2px solid var(--accent-gold); box-shadow: 0 0 12px rgba(243, 193, 92, 0.3); }
 .roster-card__stars { color: var(--accent-gold); font-size: 10px; text-align: center; }
 .roster-card__name { font-size: 11px; font-weight: 800; text-align: center; color: var(--text-main); }
 .roster-card__meta { font-size: 10px; text-align: center; color: var(--text-muted); }
 
-/* Кузница (3 колонки как на image_hBNKKj.png) */
-.forge-layout-3col {
-  display: grid;
-  grid-template-columns: 1fr 1.15fr 1fr;
-  gap: 10px;
-  height: 100%;
-}
+.forge-layout-3col { display: grid; grid-template-columns: 1fr 1.15fr 1fr; gap: 10px; height: 100%; }
+.forge-panel-box { display: flex; flex-direction: column; justify-content: space-between; gap: 8px; padding: 10px; background: var(--bg-panel); border: 1.5px solid var(--border-bronze); border-radius: var(--radius-md); }
+.forge-panel-box h3 { font-size: 13px; color: var(--accent-gold); text-align: center; border-bottom: 1px solid var(--border-iron); padding-bottom: 4px; }
 
-.forge-panel-box {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 10px;
-  background: var(--bg-panel);
-  border: 1.5px solid var(--border-bronze);
-  border-radius: var(--radius-md);
-}
-
-.forge-panel-box h3 {
-  font-size: 13px;
-  color: var(--accent-gold);
-  text-align: center;
-  border-bottom: 1px solid var(--border-iron);
-  padding-bottom: 4px;
-}
-
-/* Магазин (верхний ряд 3 сундука + нижний ряд 4 слота) */
 .shop-chests-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .shop-daily-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-
-.shop-card {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  align-items: center;
-  text-align: center;
-  gap: 6px;
-  padding: 10px;
-  background: radial-gradient(circle at 50% 25%, #2b223d 0%, #13101c 85%);
-  border: 1.5px solid var(--border-bronze);
-  border-radius: var(--radius-md);
-}
-
+.shop-card { display: flex; flex-direction: column; justify-content: space-between; align-items: center; text-align: center; gap: 6px; padding: 10px; background: radial-gradient(circle at 50% 25%, #2b223d 0%, #13101c 85%); border: 1.5px solid var(--border-bronze); border-radius: var(--radius-md); }
 .shop-card--featured { border: 2px solid var(--accent-gold); box-shadow: 0 0 18px rgba(243, 193, 92, 0.25); }
 
-/* Модальные окна и двухколоночная карточка постройки/бойца */
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(5, 4, 8, 0.86);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 12px;
-  z-index: 100;
-}
-
-.modal-window {
-  width: min(640px, 94vw);
-  max-height: 90vh;
-  background: linear-gradient(180deg, #211c2e 0%, #100d17 100%);
-  border: 2px solid var(--border-gold);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-heavy);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
+.modal-backdrop { position: fixed; inset: 0; background: rgba(5, 4, 8, 0.86); display: flex; align-items: center; justify-content: center; padding: 12px; z-index: 100; }
+.modal-window { width: min(640px, 94vw); max-height: 90vh; background: linear-gradient(180deg, #211c2e 0%, #100d17 100%); border: 2px solid var(--border-gold); border-radius: var(--radius-lg); box-shadow: var(--shadow-heavy); display: flex; flex-direction: column; overflow: hidden; }
 .modal-window--lg { width: min(820px, 95vw); }
-.modal-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 9px 14px;
-  background: #120f1a;
-  border-bottom: 1.5px solid var(--border-bronze);
-}
-
+.modal-header { display: flex; align-items: center; justify-content: space-between; padding: 9px 14px; background: #120f1a; border-bottom: 1.5px solid var(--border-bronze); }
 .modal-header h2 { font-size: 15px; color: var(--accent-gold); }
 .modal-body { padding: 12px 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
 .modal-split-2col { display: grid; grid-template-columns: 0.85fr 1.15fr; gap: 12px; align-items: stretch; }

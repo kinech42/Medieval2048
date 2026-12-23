@@ -120,6 +120,38 @@
   9. `js/vfx.js` — Canvas-слой частиц (до 250 в пуле) и всплывающий урон.
   10. `js/audio.js` — процедурный синтезатор звуков на Web Audio API.
   11. `js/main.js` — точка входа, цикл `requestAnimationFrame`, `PlatformSDK` и `LeaderboardService`.
+  ---
+
+## 9. Технический реестр контрактов (ID, события и API модулей)
+*Используй этот раздел как единый источник правды при правках файлов. Не переименовывай существующие ID, ключи состояния и события без обновления этого реестра.*
+
+### 9.1. Актуальные DOM ID (`index.html`)
+* **Глобальные оболочки:** `#landscape-lock` (оверлей блокировки портрета), `#app`, `#top-hud`, `#screens-container`, `#bottom-nav`.
+* **Верхний HUD мета-игры:** `#btn-open-profile`, `#hud-crest-icon`, `#hud-lord-name`, `#hud-lord-xp-fill`, `#hud-screen-title`, `#res-gold`, `#res-shards`, `#res-ingots`, `#btn-sound-toggle`, `#btn-open-settings`.
+* **5 экранов (`class="screen"`):** `#screen-citadel`, `#screen-battle`, `#screen-barracks`, `#screen-forge`, `#screen-shop`.
+* **Цитадель (`#screen-citadel`):** `#btn-open-rift`, `#btn-open-siege`, `#citadel-siege-record`, `#btn-open-quests`, `#quests-ready-badge`, `#citadel-buildings-pins`, `#btn-open-chapters`, `#citadel-chapter-summary`, `#citadel-seal-summary`, `#btn-start-campaign`.
+* **Боевой экран (`#screen-battle`):**
+  * Верхний бар: `#battle-mini-avatar`, `#battle-mini-name`, `#leader-hp-fill`, `#leader-hp-text`, `#battle-res-gold`, `#battle-res-shards`, `#enemy-chapter-wave`, `#enemy-name-badge`, `#boss-timer-badge`, `#boss-countdown-text`, `#army-counter-text`, `#btn-retreat-citadel`.
+  * Доска 2.5D: `#grid-wrapper`, `#grid-cells-bg`, `#grid-tiles-layer`, `#vfx-canvas`.
+  * Блок Полководца: `#battle-commander-figure`, `#battle-leader-name`, `#leader-hp-fill-bottom`, `#leader-hp-text-bottom`, `#rage-arc-progress`, `#btn-leader-ult`, `#ult-rage-text`.
+  * Нижняя тактика: `#btn-tac-undo`, `#count-undo`, `#btn-tac-swap`, `#count-swap`, `#btn-tac-purge`, `#count-purge`, `#btn-attack-now`, `#btn-item-heal`, `#count-heal`, `#btn-item-scroll`, `#count-scroll`.
+  * Автобой стенка на стенку: `#clash-stage-overlay`, `#clash-allies-squad`, `#clash-enemies-squad`, `#clash-log-banner`.
+* **Казармы / Кузница / Магазин:** `#leaders-strip`, `#barracks-ranks-grid`, `#forge-content`, `#shop-content`.
+* **Модальные окна:** `#modal-universal` (`#universal-modal-title`, `#universal-modal-body`), `#modal-wave-result` (`#wave-result-title`, `#wave-result-body`), `#modal-chronicle` (`#chronicle-tabs`, `#chronicle-body`), `#modal-panic` (`#btn-panic-rescue`, `#btn-panic-attack`), `#modal-settings` (`#settings-body`).
+
+### 9.2. Шина событий `GameEvents` (связи между модулями)
+* `state:changed`, `resources:updated`, `profile:updated`, `buildings:updated`, `army:updated`, `state:saveNow`, `save:synced`
+* `screen:changed` (`{ screen }`) — переключает экраны и управляет циклом `requestAnimationFrame` в `main.js`.
+* `grid:updated`, `grid:useTactic` (`{ type: 'undo' | 'swap' | 'purge' }`), `grid:deadlock`, `grid:warcry`
+* `battle:start` (`{ mode: 'campaign' | 'endless' | 'rift' }`), `battle:triggerAttack` (`{ isPanicAttack }`), `battle:nextWave`, `battle:waveResetBoard`, `battle:triggerUltimate`, `battle:usePotion`, `battle:useSurgeScroll`, `battle:updated`, `battle:damage`, `battle:waveCleared` (`{ wave, gold, shards }`), `battle:defeated` (`{ wave, gold, shards }`), `battle:finished`
+* `shop:openChest` (`{ chestId }`), `ads:requestRewarded` (`{ onRewarded }`)
+
+### 9.3. Ключевые функции по модулям
+* **`js/state.js`:** `initState`, `loadState`, `getState`, `mutateState`, `saveGame`, `flushSave`, `mergeCloudSave`, `getAltarPendingShards`, `collectAltarShards`, `addLordXp`, `updateProfileInfo`, `canClaimDailyVow`, `claimDailyVow`, `incrementStat`, `claimAchievement`, `upgradeSlot`, `upgradeBuilding`, `smeltFragments`, `finishBattleRun`.
+* **`js/battle.js`:** `initBattle`, `startNewBattleRun`, `calculateUnitBaseDamage`, `createWaveEnemy`, `executeArmyAttack`, `triggerBattleCry`, `activateLeaderUltimate`, `processEnemyTurn`, `calculateWaveRewards`.
+* **`js/grid.js`:** `initGrid`, `resetBoardForNewRun`, `spawnRandomTile`, `performSwipe`, `hasAvailableMoves`, `setGridInputLocked`.
+* **`js/ui.js`:** `initUI`, `switchScreen`, `renderAll`, `renderTopHUD`, `renderCitadelScreen`, `renderBattleHUD`, `renderGridTiles`, `renderBarracksScreen`, `renderForgeScreen`, `renderShopScreen`, `openChronicle`, `applyStaticTranslations`.
+
 
 - **Готово и проверено:**
   1. Справочники игры, баланс 6 глав и 27 боссов, 4 полководца, 55 карточек бойцов, система Печатей Тьмы, Обет 30 дней, Профиль Лорда из 5 вкладок, сезонные лиги и достижения.
@@ -140,9 +172,18 @@
   * **Фаза столкновения и цикл волн:** оверлей автобоя стенка на стенку (`VS`), расчёт урона отряда с оверкилл-переносом, окно победы над волной (`ВОЛНА ПОВЕРЖЕНА!`) / поражения, очистка стола `4×4` при переходе на следующую волну и мгновенное сохранение прогресса.
   * **Экраны мета-игры и модальные окна:** панорама `Цитадели` с 4 интерактивными постройками, плашками режимов (`Проклятый Разлом`, `Бесконечная Осада`, `Задания Лорда`) и селектором `Похода в Темноту`; `Казармы` с рядом Полководцев и 11 строками рангов `2..2048` + детальными карточками; 3-колоночная `Кузница`; 2-рядный `Магазин` и 5-вкладочная `Летопись Лорда`.
   * **Оптимизация загрузки:** устранено мигание стартового экрана (FOUC) при обновлении страницы за счёт мгновенной инициализации UI из `localStorage` до фоновой синхронизации с `PlatformSDK`.
-* **Следующие шаги:**
-  1. Проверка и перевод оставшихся ключей локализации в новом UI (`ch1_name` и др.), доработка визуальной детализации врага на арене и механики открытия сундуков.
-  2. Генерация и подключение графических ассетов (2.5D-спрайты бойцов, портреты Полководцев и фоны экранов).
+  
+### Текущий статус (Обновление от 23.12.2026 — Базовая интеграция графических фонов)
+* **Подключены и проверены в браузере графические фоны (`js/config.js`, `style.css`):**
+  * В игровой справочник добавлена карта фонов и атмосферных эффектов `BG_ASSETS` для Цитадели (`citadel.jpg`), Зала боя (`battle_hall.jpg`) и 6 арен кампании (`arena_ch1.jpg` – `arena_ch6.jpg`).
+  * В стили подключены фоновые изображения панорамы Цитадели, каменного зала боя под 2.5D-доской `4×4` и базовая арена столкновения отрядов (`arena_ch1.jpg`) с готической виньеткой.
+* **Следующие шаги (в новом чистом диалоге):**
+  1. **Динамическая смена всех 6 арен и выбор глав (`js/ui.js`):** привязать переключение CSS-переменной `--bg-arena-img` к текущей главе кампании из `BG_ASSETS.arenas` (сейчас во всех главах отображается фон первой главы) и расширить выбор в окне «Поход в Темноту» на все 6 глав.
+  2. **Живые атмосферные частицы (`js/vfx.js`):** добавить фоновый слой частиц (тлеющий пепел, искры жаровен, снежинки, споры, молнии Бездны) поверх фонов в пределах единого пула из 250 частиц.
+  3. **Полировка интерфейса и оставшаяся графика:** доперевести ключи локализации (`ch1_name` и др.), сгенерировать фоны режимов (`arena_siege.jpg`, `arena_rift.jpg`), портреты Полководцев (`assets/leaders/`) и 2.5D-спрайты бойцов (`assets/units/`).
+
+  2. **Завершение графического пакета (после обновления дневного лимита генерации):** сгенерировать уникальные арены для режимов `arena_siege.jpg` (Бесконечная Осада) и `arena_rift.jpg` (Проклятый Разлом), 4 портрета Полководцев (`assets/leaders/`) и 2.5D-спрайты бойцов (`assets/units/`).
+  3. **Полировка интерфейса:** доперевод оставшихся ключей локализации (`ch1_name` и др.) и доработка механики открытия сундуков.
 
 
 

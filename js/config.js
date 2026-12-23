@@ -14,6 +14,20 @@ export function deepFreeze(obj) {
   return Object.freeze(obj);
 }
 
+// Карта фоновых изображений и атмосферных эффектов для каждой сцены
+export const BG_ASSETS = deepFreeze({
+  citadel: { src: 'assets/bg/citadel.jpg', ambient: 'embers' },
+  battleHall: { src: 'assets/bg/battle_hall.jpg', ambient: 'dust' },
+  arenas: {
+    1: { src: 'assets/bg/arena_ch1.jpg', ambient: 'ash' },
+    2: { src: 'assets/bg/arena_ch2.jpg', ambient: 'souls' },
+    3: { src: 'assets/bg/arena_ch3.jpg', ambient: 'frost' },
+    4: { src: 'assets/bg/arena_ch4.jpg', ambient: 'spores' },
+    5: { src: 'assets/bg/arena_ch5.jpg', ambient: 'void' },
+    6: { src: 'assets/bg/arena_ch6.jpg', ambient: 'usurper' }
+  }
+});
+
 export const GAME_CONFIG = deepFreeze({
   saveKey: 'citadel_darkness_save_v2',
   backupSaveKey: 'citadel_save_backup',
@@ -57,7 +71,6 @@ export const RANKS = deepFreeze([
   { rank: 1024, tier: 10, baseDmg: 3800, role: 'siege', i18n: 'rank_1024' },
   { rank: 2048, tier: 11, baseDmg: 8500, role: 'siege', i18n: 'rank_2048' }
 ]);
-
 export const LEADERS = deepFreeze([
   {
     id: 'mordred',
@@ -116,6 +129,7 @@ export const LEADERS = deepFreeze([
     ultimate: { type: 'pierce_fire_aoe', mult: 2.2, ignoreArmor: true }
   }
 ]);
+
 export const UNIT_CARDS = deepFreeze([
   // Ранг 2 (Tier 1) — Пехота
   { id: 'u2_base', rank: 2, role: 'infantry', rarity: 'common', sprite: 'u2_base.png', nameKey: 'u2_base_n', loreKey: 'u2_base_l', skillKey: 'u2_base_s', effect: { type: 'flat_bonus', val: 0.05 } },
@@ -203,87 +217,18 @@ export const STAR_LEVELS = deepFreeze([
 ]);
 
 export const FORGE_RUNES = deepFreeze([
-  {
-    id: 'rune_fury',
-    nameKey: 'rune_fury_name',
-    descKey: 'rune_fury_desc',
-    maxLevel: 15,
-    baseIngotCost: 5,
-    costStep: 3,
-    statType: 'all_damage_pct',
-    valPerLevel: 0.025
-  },
-  {
-    id: 'rune_bastion',
-    nameKey: 'rune_bastion_name',
-    descKey: 'rune_bastion_desc',
-    maxLevel: 15,
-    baseIngotCost: 5,
-    costStep: 3,
-    statType: 'leader_hp_pct',
-    valPerLevel: 0.03
-  },
-  {
-    id: 'rune_greed',
-    nameKey: 'rune_greed_name',
-    descKey: 'rune_greed_desc',
-    maxLevel: 15,
-    baseIngotCost: 6,
-    costStep: 4,
-    statType: 'gold_gain_pct',
-    valPerLevel: 0.03
-  },
-  {
-    id: 'rune_wrath',
-    nameKey: 'rune_wrath_name',
-    descKey: 'rune_wrath_desc',
-    maxLevel: 10,
-    baseIngotCost: 8,
-    costStep: 5,
-    statType: 'crit_damage_pct',
-    valPerLevel: 0.05
-  }
+  { id: 'rune_fury', nameKey: 'rune_fury_name', descKey: 'rune_fury_desc', maxLevel: 15, baseIngotCost: 5, costStep: 3, statType: 'all_damage_pct', valPerLevel: 0.025 },
+  { id: 'rune_bastion', nameKey: 'rune_bastion_name', descKey: 'rune_bastion_desc', maxLevel: 15, baseIngotCost: 5, costStep: 3, statType: 'leader_hp_pct', valPerLevel: 0.03 },
+  { id: 'rune_greed', nameKey: 'rune_greed_name', descKey: 'rune_greed_desc', maxLevel: 15, baseIngotCost: 6, costStep: 4, statType: 'gold_gain_pct', valPerLevel: 0.03 },
+  { id: 'rune_wrath', nameKey: 'rune_wrath_name', descKey: 'rune_wrath_desc', maxLevel: 10, baseIngotCost: 8, costStep: 5, statType: 'crit_damage_pct', valPerLevel: 0.05 }
 ]);
 
 export const CITADEL_BUILDINGS = deepFreeze([
-  {
-    id: 'keep',
-    nameKey: 'bld_keep_name',
-    descKey: 'bld_keep_desc',
-    maxLevel: 10,
-    baseGoldCost: 200,
-    costGrowth: 1.45,
-    effectsPerLevel: { hpBonus: 15, goldMult: 0.05, unlocksChapterAtLevels: [1, 2, 3, 5, 7, 9] }
-  },
-  {
-    id: 'altar',
-    nameKey: 'bld_altar_name',
-    descKey: 'bld_altar_desc',
-    maxLevel: 10,
-    baseGoldCost: 180,
-    costGrowth: 1.4,
-    effectsPerLevel: { shardsPerHour: 3, startRage: 5 }
-  },
-  {
-    id: 'parade',
-    nameKey: 'bld_parade_name',
-    descKey: 'bld_parade_desc',
-    maxLevel: 10,
-    baseGoldCost: 220,
-    costGrowth: 1.42,
-    effectsPerLevel: { startUnits: 0.3, rank4SpawnChance: 0.03 }
-  },
-  {
-    id: 'archivist',
-    nameKey: 'bld_archivist_name',
-    descKey: 'bld_archivist_desc',
-    maxLevel: 10,
-    baseGoldCost: 160,
-    costGrowth: 1.38,
-    effectsPerLevel: { xpMult: 0.04, discoveryRewardMult: 0.1 }
-  }
+  { id: 'keep', nameKey: 'bld_keep_name', descKey: 'bld_keep_desc', maxLevel: 10, baseGoldCost: 200, costGrowth: 1.45, effectsPerLevel: { hpBonus: 15, goldMult: 0.05, unlocksChapterAtLevels: [1, 2, 3, 5, 7, 9] } },
+  { id: 'altar', nameKey: 'bld_altar_name', descKey: 'bld_altar_desc', maxLevel: 10, baseGoldCost: 180, costGrowth: 1.4, effectsPerLevel: { shardsPerHour: 3, startRage: 5 } },
+  { id: 'parade', nameKey: 'bld_parade_name', descKey: 'bld_parade_desc', maxLevel: 10, baseGoldCost: 220, costGrowth: 1.42, effectsPerLevel: { startUnits: 0.3, rank4SpawnChance: 0.03 } },
+  { id: 'archivist', nameKey: 'bld_archivist_name', descKey: 'bld_archivist_desc', maxLevel: 10, baseGoldCost: 160, costGrowth: 1.38, effectsPerLevel: { xpMult: 0.04, discoveryRewardMult: 0.1 } }
 ]);
-
 export const CHAPTERS = deepFreeze([
   { id: 1, nameKey: 'ch1_name', waves: 15, hpStart: 18, hpEnd: 420, baseGold: 15, keepReq: 1, bossWaves: [5, 10, 15] },
   { id: 2, nameKey: 'ch2_name', waves: 20, hpStart: 380, hpEnd: 1850, baseGold: 28, keepReq: 2, bossWaves: [5, 10, 15, 20] },
@@ -349,36 +294,11 @@ export const BOSS_RELICS = deepFreeze([
 ]);
 
 export const SHOP_CHESTS = deepFreeze([
-  {
-    id: 'chest_recruit',
-    nameKey: 'chest_recruit_n',
-    descKey: 'chest_recruit_d',
-    currency: 'gold',
-    cost: 150,
-    pityMax: 0,
-    rewards: { fragmentsMin: 5, fragmentsMax: 12, leaderShardChance: 0.15 }
-  },
-  {
-    id: 'chest_veteran',
-    nameKey: 'chest_veteran_n',
-    descKey: 'chest_veteran_d',
-    currency: 'shards',
-    cost: 40,
-    pityMax: 5,
-    pityRarity: 'epic',
-    rewards: { fragmentsMin: 15, fragmentsMax: 30, leaderShardChance: 0.45 }
-  },
-  {
-    id: 'chest_reliquary',
-    nameKey: 'chest_reliquary_n',
-    descKey: 'chest_reliquary_d',
-    currency: 'shards',
-    cost: 110,
-    pityMax: 10,
-    pityRarity: 'legendary',
-    rewards: { fragmentsMin: 40, fragmentsMax: 75, leaderShardChance: 0.85, ingotsBonus: 5 }
-  }
+  { id: 'chest_recruit', nameKey: 'chest_recruit_n', descKey: 'chest_recruit_d', currency: 'gold', cost: 150, pityMax: 0, rewards: { fragmentsMin: 5, fragmentsMax: 12, leaderShardChance: 0.15 } },
+  { id: 'chest_veteran', nameKey: 'chest_veteran_n', descKey: 'chest_veteran_d', currency: 'shards', cost: 40, pityMax: 5, pityRarity: 'epic', rewards: { fragmentsMin: 15, fragmentsMax: 30, leaderShardChance: 0.45 } },
+  { id: 'chest_reliquary', nameKey: 'chest_reliquary_n', descKey: 'chest_reliquary_d', currency: 'shards', cost: 110, pityMax: 10, pityRarity: 'legendary', rewards: { fragmentsMin: 40, fragmentsMax: 75, leaderShardChance: 0.85, ingotsBonus: 5 } }
 ]);
+
 export const LORD_PROFILE_CONFIG = deepFreeze({
   nameMinLen: 3,
   nameMaxLen: 16,
@@ -387,12 +307,8 @@ export const LORD_PROFILE_CONFIG = deepFreeze({
   xpStepPerLevel: 45,
   inspireBonusPerLevel: 0.01,
   titles: [
-    { minLevel: 1, key: 'title_1' },
-    { minLevel: 5, key: 'title_5' },
-    { minLevel: 10, key: 'title_10' },
-    { minLevel: 20, key: 'title_20' },
-    { minLevel: 35, key: 'title_35' },
-    { minLevel: 50, key: 'title_50' }
+    { minLevel: 1, key: 'title_1' }, { minLevel: 5, key: 'title_5' }, { minLevel: 10, key: 'title_10' },
+    { minLevel: 20, key: 'title_20' }, { minLevel: 35, key: 'title_35' }, { minLevel: 50, key: 'title_50' }
   ],
   crests: [
     { id: 'crest_crow', nameKey: 'crest_crow', unlockType: 'free', reqVal: 0 },
@@ -410,22 +326,17 @@ export const VOW_30_DAYS = deepFreeze(
   Array.from({ length: 30 }, (_, idx) => {
     const day = idx + 1;
     const isMilestone = day % 7 === 0 || day === 30;
-    if (day === 30) {
-      return { day, isMilestone: true, reward: { shards: 120, ingots: 15, chest: 'chest_reliquary' }, eternalBonus: { allPowerPct: 0.02, lootPct: 0.02 } };
-    }
-    if (isMilestone) {
-      return { day, isMilestone: true, reward: { shards: 50, ingots: 8, chest: 'chest_veteran' }, eternalBonus: { lootPct: 0.02 } };
-    }
+    if (day === 30) return { day, isMilestone: true, reward: { shards: 120, ingots: 15, chest: 'chest_reliquary' }, eternalBonus: { allPowerPct: 0.02, lootPct: 0.02 } };
+    if (isMilestone) return { day, isMilestone: true, reward: { shards: 50, ingots: 8, chest: 'chest_veteran' }, eternalBonus: { lootPct: 0.02 } };
     const cycle = day % 3;
     if (cycle === 1) return { day, isMilestone: false, reward: { gold: 150 + day * 15 } };
     if (cycle === 2) return { day, isMilestone: false, reward: { shards: 15 + Math.floor(day / 2) } };
     return { day, isMilestone: false, reward: { fragments: 10 + Math.floor(day / 2) } };
   })
 );
+
 export const SEASON_LEAGUES = deepFreeze({
-  cycleDays: 7,
-  promoteTopRatio: 0.2,
-  demoteBottomRatio: 0.15,
+  cycleDays: 7, promoteTopRatio: 0.2, demoteBottomRatio: 0.15,
   tiers: [
     { id: 'ash', nameKey: 'league_ash', minScore: 0, weeklyReward: { gold: 400, shards: 25 } },
     { id: 'iron', nameKey: 'league_iron', minScore: 1500, weeklyReward: { gold: 900, shards: 55, ingots: 3 } },
@@ -442,7 +353,6 @@ export const DAILY_QUESTS = deepFreeze([
   { id: 'dq_chest', nameKey: 'dq_chest_n', target: 1, reward: { ingots: 2, xp: 45 } }
 ]);
 
-// Многоступенчатые достижения Лорда (пороги рангов: Бронза, Серебро, Золото, Обсидиан)
 export const ACHIEVEMENTS = deepFreeze([
   { id: 'ach_waves', statKey: 'totalWaves', nameKey: 'ach_waves_n', tiers: new Array(25, 100, 300, 1000), rewards: new Array(15, 35, 75, 150) },
   { id: 'ach_bosses', statKey: 'totalBosses', nameKey: 'ach_bosses_n', tiers: new Array(3, 15, 45, 120), rewards: new Array(20, 45, 90, 180) },
@@ -453,6 +363,7 @@ export const ACHIEVEMENTS = deepFreeze([
   { id: 'ach_warcry', statKey: 'totalWarCries', nameKey: 'ach_warcry_n', tiers: new Array(5, 30, 120, 400), rewards: new Array(20, 45, 95, 190) },
   { id: 'ach_quests', statKey: 'totalQuests', nameKey: 'ach_quests_n', tiers: new Array(5, 25, 80, 250), rewards: new Array(20, 45, 95, 190) }
 ]);
+
 
 
 export function getSlotUpgradeCost(currentLevel) {
@@ -466,8 +377,7 @@ export function getWaveEnemyHp(chapterId, waveNum, sealId = 0) {
   const t = ch.waves > 1 ? (waveNum - 1) / (ch.waves - 1) : 0;
   const baseHp = ch.hpStart * Math.pow(ch.hpEnd / ch.hpStart, Math.max(0, Math.min(1, t)));
   const isBoss = ch.bossWaves.includes(waveNum);
-  const bossMult = isBoss ? 1.45 : 1.0;
-  return Math.round(baseHp * bossMult * seal.enemyHpMult);
+  return Math.round(baseHp * (isBoss ? 1.45 : 1.0) * seal.enemyHpMult);
 }
 
 export function getLordXpRequired(level) {
@@ -475,21 +385,7 @@ export function getLordXpRequired(level) {
 }
 
 export const CONFIG = deepFreeze({
-  GAME_CONFIG,
-  RANKS,
-  LEADERS,
-  UNIT_CARDS,
-  STAR_LEVELS,
-  FORGE_RUNES,
-  CITADEL_BUILDINGS,
-  CHAPTERS,
-  DARK_SEALS,
-  BOSSES,
-  BOSS_RELICS,
-  SHOP_CHESTS,
-  LORD_PROFILE_CONFIG,
-  VOW_30_DAYS,
-  SEASON_LEAGUES,
-  DAILY_QUESTS,
-  ACHIEVEMENTS
+  BG_ASSETS, GAME_CONFIG, RANKS, LEADERS, UNIT_CARDS, STAR_LEVELS, FORGE_RUNES,
+  CITADEL_BUILDINGS, CHAPTERS, DARK_SEALS, BOSSES, BOSS_RELICS, SHOP_CHESTS,
+  LORD_PROFILE_CONFIG, VOW_30_DAYS, SEASON_LEAGUES, DAILY_QUESTS, ACHIEVEMENTS
 });
