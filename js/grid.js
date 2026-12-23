@@ -71,6 +71,7 @@ export function initGrid() {
   bindTileSelection();
   GameEvents.on('grid:useTactic', ({ type }) => handleTacticAction(type));
   GameEvents.on('battle:start', () => resetBoardForNewRun());
+  GameEvents.on('battle:waveResetBoard', () => resetBoardForNewRun());
 }
 
 

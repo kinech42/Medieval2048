@@ -8,162 +8,228 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <!-- Оверлей блокировки вертикальной ориентации -->
+  <div id="landscape-lock" class="landscape-lock" aria-live="polite">
+    <div class="landscape-lock__icon">📱</div>
+    <div class="landscape-lock__title">Поверните устройство горизонтально</div>
+    <p class="landscape-lock__desc">«2048: Цитадель Тьмы» работает только в альбомном (горизонтальном) режиме 16:9.</p>
+  </div>
+
   <!-- Главный контейнер игры в горизонтальной ориентации 16:9 -->
   <div id="app" class="game-shell">
 
-    <!-- Верхняя панель HUD: Профиль Лорда, ресурсы и настройки -->
-    <header id="top-hud" class="top-hud">
-      <button id="btn-open-profile" class="hud-profile-btn" type="button" aria-label="Летопись Лорда">
-        <span id="hud-crest-icon" class="crest-badge">🛡️</span>
-        <div class="hud-lord-meta">
-          <span id="hud-lord-name" class="lord-name">Лорд Цитадели</span>
-          <span id="hud-lord-level" class="lord-level">Ур. 1</span>
-        </div>
-      </button>
-
-      <div class="hud-resources">
-        <div class="res-pill" title="Золото">
-          <span class="res-icon">🪙</span>
-          <span id="res-gold">0</span>
-        </div>
-        <div class="res-pill" title="Осколки Тьмы">
-          <span class="res-icon">🔮</span>
-          <span id="res-shards">0</span>
-        </div>
-        <div class="res-pill" title="Слитки Тьмы">
-          <span class="res-icon">🧱</span>
-          <span id="res-ingots">0</span>
-        </div>
+    <!-- Верхняя панель мета-игры (Цитадель / Казармы / Кузница / Магазин) -->
+        <header id="top-hud" class="top-hud is-hidden">
+      <div class="hud-left-group">
+        <button id="btn-open-profile" class="hud-profile-btn" type="button" aria-label="Летопись Лорда">
+          <span id="hud-crest-icon" class="crest-badge">🛡️</span>
+          <div class="hud-lord-meta">
+            <span id="hud-lord-name" class="lord-name">ЛОРД ЦИТАДЕЛИ Ур. 1</span>
+            <div class="lord-xp-bar"><div id="hud-lord-xp-fill" class="lord-xp-fill"></div></div>
+          </div>
+        </button>
       </div>
 
-      <div class="hud-actions">
+      <div id="hud-screen-title" class="hud-center-banner">ЦИТАДЕЛЬ</div>
+
+      <div class="hud-right-group">
+        <div class="res-pill" title="Золото"><span>🪙</span><span id="res-gold">250</span></div>
+        <div class="res-pill" title="Осколки Тьмы"><span>🔮</span><span id="res-shards">15</span></div>
+        <div class="res-pill" title="Слитки Тьмы"><span>🧱</span><span id="res-ingots">0</span></div>
         <button id="btn-sound-toggle" class="icon-btn" type="button" aria-label="Звук">🔊</button>
         <button id="btn-open-settings" class="icon-btn" type="button" aria-label="Настройки">⚙️</button>
       </div>
     </header>
-    <!-- Основная рабочая область экранов -->
+
+    <!-- Рабочая область экранов -->
     <main id="screens-container" class="screens-container">
 
-      <!-- Экран 1: Боевая арена (Сетка 4x4 + Противник + Тактическая панель) -->
-      <section id="screen-battle" class="screen screen--battle is-active" aria-label="Поле боя">
-        <!-- Левая колонка: Противник / Босс и Полководец -->
-        <aside class="battle-sidebar">
-          <div id="enemy-card" class="enemy-card">
-            <div class="enemy-header">
-              <span id="enemy-chapter-wave" class="wave-badge">Глава I • Волна 1/15</span>
-              <span id="boss-timer-badge" class="boss-timer is-hidden">⏳ 6</span>
-            </div>
-            <h2 id="enemy-name" class="enemy-name">Пепельный Страж</h2>
-            <div id="enemy-avatar" class="enemy-avatar">💀</div>
-            <div class="hp-bar-wrap">
-              <div id="enemy-hp-fill" class="hp-bar-fill hp-bar-fill--enemy"></div>
-              <span id="enemy-hp-text" class="hp-bar-text">18 / 18</span>
-            </div>
-            <div id="enemy-debuffs" class="debuffs-row"></div>
+      <!-- Экран 1: Цитадель (Панорама замка, 4 пина построек, режимы и Поход) -->
+            <section id="screen-citadel" class="screen screen--citadel" aria-label="Цитадель">
+        <div class="citadel-panorama">
+          <!-- Левая колонка режимов и заданий -->
+          <div class="citadel-left-dock">
+            <button id="btn-open-rift" class="mode-banner-btn" type="button">
+              <span class="mode-banner-btn__icon">🌀</span>
+              <div>
+                <span class="mode-banner-btn__title">ПРОКЛЯТЫЙ РАЗЛОМ</span>
+                <span class="mode-banner-btn__sub">Ежедневный вызов</span>
+              </div>
+            </button>
+            <button id="btn-open-siege" class="mode-banner-btn" type="button">
+              <span class="mode-banner-btn__icon">⚔️</span>
+              <div>
+                <span class="mode-banner-btn__title">БЕСКОНЕЧНАЯ ОСАДА</span>
+                <span id="citadel-siege-record" class="mode-banner-btn__sub">Рекорд: 0 волн</span>
+              </div>
+            </button>
+            <button id="btn-open-quests" class="mode-banner-btn" type="button">
+              <span class="mode-banner-btn__icon">📜</span>
+              <div>
+                <span class="mode-banner-btn__title">ЗАДАНИЯ ЛОРДА</span>
+                <span class="mode-banner-btn__sub">Ежедневные поручения</span>
+              </div>
+              <span id="quests-ready-badge" class="quest-badge-count">2</span>
+            </button>
           </div>
 
-          <!-- Карточка здоровья Полководца -->
-          <div class="leader-status-card">
-            <div class="leader-info-row">
-              <span id="battle-leader-name" class="leader-title">Сэр Мордред</span>
-              <span id="battle-buff-badge" class="buff-badge is-hidden">⚡ Вдохновение</span>
+          <!-- 4 интерактивные постройки на панораме замка -->
+          <div id="citadel-buildings-pins"></div>
+
+          <!-- Правый нижний блок «Поход в Темноту» -->
+          <div class="citadel-campaign-box">
+            <div class="campaign-box__header">ПОХОД В ТЕМНОТУ</div>
+            <div id="btn-open-chapters" class="chapter-switcher" role="button" tabindex="0">
+              <span>◀</span>
+              <div id="citadel-chapter-summary">ГЛАВА I: ПЕПЕЛЬНЫЙ ВАЛ</div>
+              <span>▶</span>
             </div>
-            <div class="hp-bar-wrap">
-              <div id="leader-hp-fill" class="hp-bar-fill hp-bar-fill--leader"></div>
-              <span id="leader-hp-text" class="hp-bar-text">100 / 100</span>
+            <div id="citadel-seal-summary" class="mode-banner-btn__sub">Печать Тьмы: Обычный</div>
+            <button id="btn-start-campaign" class="btn btn--crimson" type="button">⚔️ В ПОХОД</button>
+          </div>
+        </div>
+      </section>
+      <!-- Экран 2: Боевая арена (2.5D-доска 4x4 + Дуга Ярости + Тактика + Автобой) -->
+      <section id="screen-battle" class="screen screen--battle" aria-label="Поле боя">
+        <!-- Верхняя боевая панель (Референс image_yAKBOd.png) -->
+        <div class="battle-top-bar">
+          <div class="battle-hero-mini">
+            <div id="battle-mini-avatar" class="battle-hero-mini__icon">🛡️</div>
+            <div class="battle-hero-mini__info">
+              <div id="battle-mini-name" class="battle-hero-mini__name">СЭР МОРДРЕД</div>
+              <div class="hp-bar-wrap">
+                <div id="leader-hp-fill" class="hp-bar-fill hp-bar-fill--leader" style="width:100%"></div>
+                <span id="leader-hp-text" class="hp-bar-text">2,450 HP</span>
+              </div>
             </div>
           </div>
 
-          <button id="btn-retreat-citadel" class="btn btn--secondary btn--sm" type="button">🏰 В Цитадель</button>
-        </aside>
+          <div class="hud-left-group">
+            <div class="res-pill"><span>🪙</span><span id="battle-res-gold">250</span></div>
+            <div class="res-pill"><span>🔮</span><span id="battle-res-shards">15</span></div>
+          </div>
 
-        <!-- Центр: Изометрическое 2.5D-поле 4x4 и Canvas-слой частиц -->
-        <div class="board-stage">
-          <div class="board-top-strip">
-            <div class="next-spawn-box">
-              <span data-i18n="ui.nextUnit">Следующий:</span>
-              <strong id="next-unit-preview">2</strong>
+          <div class="battle-wave-shield">
+            <span id="enemy-chapter-wave">ВОЛНА 1/15</span>
+            <span id="enemy-name-badge" style="color:var(--text-muted);font-size:11px;">Пепельный Страж</span>
+          </div>
+
+          <div id="boss-timer-badge" class="boss-countdown-pill">
+            <span>⏳</span><span id="boss-countdown-text">БОСС: ЧЕРЕЗ 5 ХОДОВ</span>
+          </div>
+
+          <div class="hud-right-group">
+            <div id="army-counter-text" class="army-counter-pill">👥 АРМИЯ: 2/16</div>
+            <button id="btn-retreat-citadel" class="icon-btn" type="button" title="В Цитадель">🏰</button>
+          </div>
+        </div>
+
+        <!-- Центральная арена с 2.5D-доской 4x4 -->
+        <div class="battle-arena-stage">
+          <div class="board-25d-frame">
+            <div id="grid-wrapper" class="grid-wrapper">
+              <div id="grid-cells-bg" class="grid-cells-bg"></div>
+              <div id="grid-tiles-layer" class="grid-tiles-layer"></div>
+              <canvas id="vfx-canvas" class="vfx-canvas"></canvas>
             </div>
-            <div id="synergy-strip" class="synergy-strip"></div>
           </div>
 
-          <div id="grid-wrapper" class="grid-wrapper">
-            <div id="grid-cells-bg" class="grid-cells-bg"></div>
-            <div id="grid-tiles-layer" class="grid-tiles-layer"></div>
-            <canvas id="vfx-canvas" class="vfx-canvas"></canvas>
+          <!-- Левый нижний угол: Полководец + Дуга Ярости + Клич Тьмы -->
+          <div class="battle-commander-corner">
+            <div class="commander-portrait-box">
+              <div id="battle-commander-figure" class="commander-silhouette">⚔️</div>
+              <div id="battle-leader-name" class="commander-nameplate">ПОЛКОВОДЕЦ: СЭР МОРДРЕД</div>
+              <div class="hp-bar-wrap">
+                <div id="leader-hp-fill-bottom" class="hp-bar-fill hp-bar-fill--leader" style="width:100%"></div>
+                <span id="leader-hp-text-bottom" class="hp-bar-text">2,450 / 2,450</span>
+              </div>
+              <svg class="rage-arc-svg" viewBox="0 0 44 116" aria-hidden="true">
+                <path d="M 6 10 Q 38 58 6 106" fill="none" stroke="#2c2438" stroke-width="7" stroke-linecap="round"/>
+                <path id="rage-arc-progress" d="M 6 10 Q 38 58 6 106" fill="none" stroke="#f97316" stroke-width="7" stroke-linecap="round" stroke-dasharray="110" stroke-dashoffset="110"/>
+              </svg>
+            </div>
+            <button id="btn-leader-ult" class="ult-orb-btn" type="button" disabled>
+              <span style="font-size:18px;">🔥</span>
+              <span id="ult-rage-text">0%</span>
+              <span>КЛИЧ ТЬМЫ</span>
+            </button>
           </div>
 
-          <!-- Нижняя тактическая панель под полем 4x4 -->
-          <div class="tactical-bar">
-            <button id="btn-tac-undo" class="tac-btn" type="button" title="Отмена хода">
-              <span>↩️</span><small id="count-undo">2</small>
-            </button>
-            <button id="btn-tac-swap" class="tac-btn" type="button" title="Рокировка">
-              <span>🔄</span><small id="count-swap">1</small>
-            </button>
-            <button id="btn-tac-purge" class="tac-btn" type="button" title="Очищение и Казнь">
-              <span>🔥</span><small id="count-purge">1</small>
-            </button>
+          <!-- Нижняя тактическая панель (Отмена, Рокировка, Очищение, В АТАКУ!, Расходники) -->
+          <div class="battle-bottom-dock">
+            <button id="btn-tac-undo" class="medallion-btn" type="button" title="Отмена">↩️<span>ОТМЕНА</span><b id="count-undo" class="medallion-badge">2</b></button>
+            <button id="btn-tac-swap" class="medallion-btn" type="button" title="Рокировка">🔄<span>РОКИРОВКА</span><b id="count-swap" class="medallion-badge">2</b></button>
+            <button id="btn-tac-purge" class="medallion-btn" type="button" title="Очищение">⚒️<span>КУЗНЯ</span><b id="count-purge" class="medallion-badge">1</b></button>
+            <button id="btn-attack-now" class="btn btn--crimson btn--attack-hero" type="button">⚔️ В АТАКУ!</button>
+            <button id="btn-item-heal" class="medallion-btn" type="button" title="Зелье лечения">🧪<span>ЗЕЛЬЕ</span><b id="count-heal" class="medallion-badge">x3</b></button>
+            <button id="btn-item-scroll" class="medallion-btn" type="button" title="Свиток натиска">📜<span>СВИТОК</span><b id="count-scroll" class="medallion-badge">x2</b></button>
+          </div>
 
-            <button id="btn-attack-now" class="btn btn--attack" type="button">⚔️ В АТАКУ!</button>
-
-            <button id="btn-leader-ult" class="ult-btn" type="button" disabled title="Ультимейт Полководца">
-              <span id="ult-rage-fill" class="ult-rage-fill"></span>
-              <span class="ult-label">👑 <b id="ult-rage-text">0%</b></span>
-            </button>
+          <!-- Оверлей автобоя стенка на стенку (image_KKsIzr.png) -->
+          <div id="clash-stage-overlay" class="clash-stage-overlay is-hidden">
+            <div style="text-align:center;font-weight:900;color:var(--accent-gold);font-size:16px;">⚔️ СТОЛКНОВЕНИЕ ОТРЯДОВ!</div>
+            <div class="clash-battlefield">
+              <div id="clash-allies-squad" class="clash-squad"></div>
+              <div style="text-align:center;font-size:28px;font-weight:900;color:#ef4444;">VS</div>
+              <div id="clash-enemies-squad" class="clash-squad"></div>
+            </div>
+            <div id="clash-log-banner" style="text-align:center;font-weight:800;color:var(--text-main);">Подготовка удара...</div>
           </div>
         </div>
       </section>
 
-      <!-- Экран 2: Цитадель (4 постройки, выбор Главы/Печати и режимов) -->
-      <section id="screen-citadel" class="screen screen--citadel" aria-label="Цитадель">
-        <div class="citadel-layout">
-          <div id="citadel-buildings-grid" class="buildings-grid"></div>
-          <div class="campaign-panel">
-            <h2 data-i18n="ui.campaignTitle">Поход Тьмы</h2>
-            <div id="chapter-selector" class="chapter-selector"></div>
-            <div id="seal-selector" class="seal-selector"></div>
-            <div class="campaign-actions">
-              <button id="btn-start-campaign" class="btn btn--primary" type="button">⚔️ В бой</button>
-              <button id="btn-start-endless" class="btn btn--secondary" type="button">♾️ Бесконечная Осада</button>
-              <button id="btn-start-rift" class="btn btn--secondary" type="button">🌀 Проклятый Разлом</button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Экран 3: Казармы (Полководцы + 55 карточек бойцов и прокачка слотов) -->
+      <!-- Экран 3: Казармы (Ряд Полководцев + 11 строк рангов 2..2048 по 5 карточек) -->
       <section id="screen-barracks" class="screen screen--barracks" aria-label="Казармы">
-        <div id="leaders-strip" class="leaders-strip"></div>
-        <div id="barracks-ranks-grid" class="barracks-grid"></div>
+        <div id="leaders-strip" class="leaders-row-panel"></div>
+        <div id="barracks-ranks-grid" style="display:flex;flex-direction:column;gap:8px;"></div>
       </section>
 
-      <!-- Экран 4: Кузница (Переплавка фрагментов в Слитки Тьмы и крафт) -->
+      <!-- Экран 4: Кузница (3 колонки по референсу image_hBNKKj.png) -->
       <section id="screen-forge" class="screen screen--forge" aria-label="Кузница">
-        <div id="forge-content" class="forge-content"></div>
+        <div id="forge-content" class="forge-layout-3col"></div>
       </section>
 
-      <!-- Экран 5: Магазин (Сундуки с гарантом Pity, свитки и бонусы) -->
+      <!-- Экран 5: Магазин (Сундуки призыва + Ежедневная лавка image_hCE6la.png) -->
       <section id="screen-shop" class="screen screen--shop" aria-label="Магазин">
-        <div id="shop-content" class="shop-content"></div>
+        <div id="shop-content" style="display:flex;flex-direction:column;gap:10px;"></div>
       </section>
-
     </main>
 
     <!-- Нижняя навигационная панель мета-игры (4 вкладки) -->
-    <nav id="bottom-nav" class="bottom-nav" aria-label="Навигация">
-      <button class="nav-tab" data-tab="barracks" type="button">🛡️ <span data-i18n="nav.barracks">Казармы</span></button>
-      <button class="nav-tab" data-tab="forge" type="button">⚒️ <span data-i18n="nav.forge">Кузница</span></button>
-      <button class="nav-tab is-active" data-tab="citadel" type="button">🏰 <span data-i18n="nav.citadel">Цитадель</span></button>
-      <button class="nav-tab" data-tab="shop" type="button">⚖️ <span data-i18n="nav.shop">Магазин</span></button>
+        <nav id="bottom-nav" class="bottom-nav is-hidden" aria-label="Навигация">
+      <button class="nav-tab" data-tab="barracks" type="button">🛡️ <span data-i18n="nav.barracks">КАЗАРМЫ</span></button>
+      <button class="nav-tab" data-tab="forge" type="button">⚒️ <span data-i18n="nav.forge">КУЗНИЦА</span></button>
+      <button class="nav-tab is-active" data-tab="citadel" type="button">🏰 <span data-i18n="nav.citadel">ЦИТАДЕЛЬ</span></button>
+      <button class="nav-tab" data-tab="shop" type="button">⚖️ <span data-i18n="nav.shop">МАГАЗИН</span></button>
     </nav>
 
-    <!-- Модальное окно 1: Летопись Лорда Цитадели (5 вкладок) -->
+    <!-- Универсальное модальное окно (Постройки, Выбор главы, Задания, Разлом, Осада, Карточка юнита) -->
+    <div id="modal-universal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true">
+      <div class="modal-window modal-window--lg">
+        <div class="modal-header">
+          <h2 id="universal-modal-title">Окно</h2>
+          <button class="btn-gothic" data-close-modal="modal-universal" type="button">✖</button>
+        </div>
+        <div id="universal-modal-body" class="modal-body"></div>
+      </div>
+    </div>
+
+    <!-- Модальное окно победы над волной / поражения (Референсы image_lofieQ.png / image_ttjxHw.png) -->
+    <div id="modal-wave-result" class="modal-backdrop is-hidden" role="dialog" aria-modal="true">
+      <div class="modal-window">
+        <div class="modal-header">
+          <h2 id="wave-result-title">ВОЛНА ПОВЕРЖЕНА!</h2>
+        </div>
+        <div id="wave-result-body" class="modal-body"></div>
+      </div>
+    </div>
+
+    <!-- Модальное окно Летописи Лорда (5 вкладок) -->
     <div id="modal-chronicle" class="modal-backdrop is-hidden" role="dialog" aria-modal="true">
       <div class="modal-window modal-window--lg">
         <div class="modal-header">
-          <h2 data-i18n="chronicle.title">Летопись Лорда Цитадели</h2>
-          <button class="modal-close-btn" data-close-modal="modal-chronicle" type="button">✖</button>
+          <h2 data-i18n="chronicle.title">ЛЕТОПИСЬ ЛОРДА ЦИТАДЕЛИ</h2>
+          <button class="btn-gothic" data-close-modal="modal-chronicle" type="button">✖</button>
         </div>
         <div class="modal-tabs" id="chronicle-tabs">
           <button class="modal-tab is-active" data-ctab="profile" type="button">👤 Профиль</button>
@@ -176,51 +242,30 @@
       </div>
     </div>
 
-    <!-- Модальное окно 2: Тупик («Панический натиск») -->
+    <!-- Модальное окно Тупика («Панический натиск») -->
     <div id="modal-panic" class="modal-backdrop is-hidden" role="dialog" aria-modal="true">
       <div class="modal-window">
-        <div class="modal-header">
-          <h2 data-i18n="panic.title">Строй заблокирован!</h2>
-        </div>
+        <div class="modal-header"><h2>СТРОЙ ЗАБЛОКИРОВАН!</h2></div>
         <div class="modal-body">
-          <p data-i18n="panic.desc">На поле не осталось ходов. Спасите строй тактическим приёмом или бросьте армию в паническую атаку (-20% урона).</p>
-          <div class="modal-actions-col">
-            <button id="btn-panic-rescue" class="btn btn--primary" type="button">🔄 Спасти строй (Свиток / Реклама)</button>
-            <button id="btn-panic-attack" class="btn btn--danger" type="button">⚔️ Паническая атака (-20% урона)</button>
-          </div>
+          <p>На поле не осталось ходов. Спасите строй тактическим приёмом или бросьте армию в паническую атаку (-20% урона).</p>
+          <button id="btn-panic-rescue" class="btn btn--gold" type="button">🔄 Спасти строй (Свиток)</button>
+          <button id="btn-panic-attack" class="btn btn--crimson" type="button">⚔️ Паническая атака (-20% урона)</button>
         </div>
       </div>
     </div>
 
-    <!-- Модальное окно 3: Поражение / Победа в походе -->
-    <div id="modal-run-end" class="modal-backdrop is-hidden" role="dialog" aria-modal="true">
-      <div class="modal-window">
-        <div class="modal-header">
-          <h2 id="run-end-title">Итоги похода</h2>
-        </div>
-        <div id="run-end-body" class="modal-body"></div>
-        <div class="modal-footer">
-          <button id="btn-run-revive" class="btn btn--secondary is-hidden" type="button">✨ Воскреснуть (50% HP)</button>
-          <button id="btn-run-double-loot" class="btn btn--secondary is-hidden" type="button">🎬 Удвоить добычу</button>
-          <button id="btn-run-finish" class="btn btn--primary" type="button">🏰 Вернуться в Цитадель</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Модальное окно 4: Настройки (выбор из 10 языков и звук) -->
+    <!-- Модальное окно Настроек -->
     <div id="modal-settings" class="modal-backdrop is-hidden" role="dialog" aria-modal="true">
       <div class="modal-window">
         <div class="modal-header">
-          <h2 data-i18n="settings.title">Настройки</h2>
-          <button class="modal-close-btn" data-close-modal="modal-settings" type="button">✖</button>
+          <h2 data-i18n="settings.title">НАСТРОЙКИ</h2>
+          <button class="btn-gothic" data-close-modal="modal-settings" type="button">✖</button>
         </div>
         <div id="settings-body" class="modal-body"></div>
       </div>
     </div>
-
   </div>
 
-  <!-- Точка входа приложения (ES6-модуль без инлайн-скриптов) -->
   <script type="module" src="js/main.js"></script>
 </body>
 </html>

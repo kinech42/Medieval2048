@@ -1,293 +1,260 @@
 /**
- * js/ui.js — Модуль рендера пользовательского интерфейса «2048: Цитадель Тьмы».
- * Отвечает за отрисовку HUD, сетки 4×4 через пул DOM-плиток, экранов мета-игры
- * (Казармы, Кузница, Цитадель, Магазин) и 5 вкладок Летописи Лорда.
+ * js/ui.js — Рендер готического 2.5D-интерфейса «2048: Цитадель Тьмы» по референсам
  */
 
 import {
-  GAME_CONFIG,
-  RANKS,
-  UNIT_CARDS,
-  LEADERS,
-  CITADEL_BUILDINGS,
-  CHAPTERS,
-  DARK_SEALS,
-  VOW_30_DAYS,
-  SEASON_LEAGUES,
-  ACHIEVEMENTS,
-  SHOP_CHESTS,
-  LORD_PROFILE_CONFIG,
-  getSlotUpgradeCost,
-  getLordXpRequired
+  GAME_CONFIG, RANKS, UNIT_CARDS, LEADERS, CITADEL_BUILDINGS, CHAPTERS,
+  DARK_SEALS, VOW_30_DAYS, SEASON_LEAGUES, ACHIEVEMENTS, SHOP_CHESTS,
+  DAILY_QUESTS, getSlotUpgradeCost, getLordXpRequired
 } from './config.js';
 import { t, setLanguage, getLanguage, SUPPORTED_LANGUAGES } from './i18n.js';
 import {
-  getState,
-  mutateState,
-  GameEvents,
-  getAltarPendingShards,
-  collectAltarShards,
-  upgradeBuilding,
-  upgradeSlot,
-  smeltFragments,
-  canClaimDailyVow,
-  claimDailyVow,
-  updateProfileInfo
+  getState, mutateState, GameEvents, getAltarPendingShards, collectAltarShards,
+  upgradeBuilding, upgradeSlot, smeltFragments, canClaimDailyVow, claimDailyVow,
+  updateProfileInfo, finishBattleRun
 } from './state.js';
 
-/** Кэш ссылок на ключевые DOM-узлы для исключения повторных поисков */
 const DOM = {
   screens: {},
-  hud: {},
-  gridLayer: null,
   tilePool: new Map(),
   activeScreen: 'citadel',
-  activeChronicleTab: 'profile',
-  barracksRankFilter: 'all'
+  activeChronicleTab: 'profile'
 };
 
-/** Форматирование крупных чисел в компактный вид (12.4K, 1.2M) */
-function formatNumber(num) {
-  const n = Math.floor(Number(num) || 0);
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(2)}M`;
-  if (n >= 10_000) return `${(n / 1_000).toFixed(1)}K`;
-  return n.toLocaleString('ru-RU');
+const SCREEN_TITLES = {
+  citadel: 'ЦИТАДЕЛЬ',
+  barracks: 'КАЗАРМЫ — СОСТАВ АРМИИ',
+  forge: 'КУЗНИЦА — ЗАКАЛКА И РУНЫ',
+  shop: 'МАГАЗИН — ЛАВКА ТЬМЫ'
+};
+
+function fmt(num) {
+  return Math.floor(Number(num) || 0).toLocaleString('ru-RU');
 }
 
-/** Безопасное создание DOM-элемента с классами и текстом (защита от XSS) */
-function createEl(tag, className = '', text = null) {
-  const el = document.createElement(tag);
-  if (className) el.className = className;
-  if (text !== null && text !== undefined) {
-    el.textContent = String(text);
-  }
-  return el;
+function el(tag, cls = '', text = null) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== null && text !== undefined) node.textContent = String(text);
+  return node;
 }
 
-/** Очистка контейнера без использования innerHTML */
-function clearEl(el) {
-  if (!el) return;
-  while (el.firstChild) {
-    el.removeChild(el.firstChild);
-  }
+function clear(node) {
+  if (!node) return;
+  while (node.firstChild) node.removeChild(node.firstChild);
 }
-/** Перевод всех статических элементов разметки с атрибутом data-i18n */
+
+function toggleModal(id, open) {
+  const m = document.getElementById(id);
+  if (m) m.classList.toggle('is-hidden', !open);
+}
+
 export function applyStaticTranslations() {
   document.title = t('game.title');
-  document.querySelectorAll('[data-i18n]').forEach((el) => {
-    const key = el.dataset.i18n;
-    if (key) el.textContent = t(key);
+  document.querySelectorAll('[data-i18n]').forEach((node) => {
+    const key = node.dataset.i18n;
+    if (key) node.textContent = t(key);
   });
 }
 
-/** Инициализация UI-модуля и привязка событий */
 export function initUI() {
-  cacheDOM();
-  buildStaticGridCells();
-  bindNavigation();
-  subscribeGameEvents();
-  applyStaticTranslations();
-  const st = getState();
-  switchScreen(st.ui?.activeScreen || 'citadel');
-  renderTopHUD();
-}
-
-
-/** Сохранение ссылок на основные контейнеры разметки index.html */
-function cacheDOM() {
   ['citadel', 'battle', 'barracks', 'forge', 'shop'].forEach((id) => {
     DOM.screens[id] = document.getElementById(`screen-${id}`);
   });
-  DOM.hud = {
-    gold: document.getElementById('res-gold'),
-    shards: document.getElementById('res-shards'),
-    ingots: document.getElementById('res-ingots'),
-    lordName: document.getElementById('hud-lord-name'),
-    lordLevel: document.getElementById('hud-lord-level'),
-    lordCrest: document.getElementById('hud-crest-icon')
-  };
-  DOM.gridLayer = document.getElementById('grid-tiles-layer');
-}
-
-/** Создаёт 16 фоновых ячеек сетки 4×4 в #grid-cells-bg */
-function buildStaticGridCells() {
   const bg = document.getElementById('grid-cells-bg');
-  if (!bg || bg.children.length > 0) return;
-  for (let i = 0; i < 16; i += 1) {
-    bg.appendChild(createEl('div', 'rune-cell'));
+  if (bg && bg.children.length === 0) {
+    for (let i = 0; i < 16; i += 1) bg.appendChild(el('div', 'rune-cell'));
   }
+  bindEvents();
+  subscribeEvents();
+  applyStaticTranslations();
+  switchScreen(getState().ui?.activeScreen || 'citadel');
 }
 
-/** Подписка на события состояния, сетки и боя */
-function subscribeGameEvents() {
-  const refreshAll = () => {
-    renderTopHUD();
-    renderAll();
-  };
-  GameEvents.on('state:changed', refreshAll);
-  GameEvents.on('resources:updated', renderTopHUD);
-  GameEvents.on('profile:updated', () => {
-    renderTopHUD();
-    if (isChronicleOpen()) renderChronicleTab(DOM.activeChronicleTab);
+export function switchScreen(screenId) {
+  DOM.activeScreen = screenId;
+  const isBattle = screenId === 'battle';
+  document.getElementById('top-hud')?.classList.toggle('is-hidden', isBattle);
+  document.getElementById('bottom-nav')?.classList.toggle('is-hidden', isBattle);
+
+  Object.entries(DOM.screens).forEach(([id, node]) => {
+    if (node) node.classList.toggle('is-active', id === screenId);
   });
-  GameEvents.on('grid:updated', renderGridTiles);
-  GameEvents.on('battle:updated', renderBattleHUD);
+  document.querySelectorAll('#bottom-nav [data-tab]').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.dataset.tab === screenId);
+  });
+  const titleEl = document.getElementById('hud-screen-title');
+  if (titleEl && SCREEN_TITLES[screenId]) titleEl.textContent = SCREEN_TITLES[screenId];
+
+  GameEvents.emit('screen:changed', { screen: screenId });
+    const st = getState();
+  if (st.ui) {
+    st.ui.activeScreen = screenId;
+    GameEvents.emit('state:saveNow');
+  }
+
+  renderAll();
+}
+function subscribeEvents() {
+  const refresh = () => { renderTopHUD(); renderAll(); };
+  GameEvents.on('state:changed', refresh);
+  GameEvents.on('resources:updated', renderTopHUD);
   GameEvents.on('buildings:updated', renderCitadelScreen);
   GameEvents.on('army:updated', renderBarracksScreen);
-  GameEvents.on('forge:smelted', () => {
-    renderTopHUD();
-    renderForgeScreen();
-  });
-  GameEvents.on('vow:claimed', () => {
-    renderTopHUD();
-    if (isChronicleOpen()) renderChronicleTab('vow');
-  });
+  GameEvents.on('grid:updated', () => { renderGridTiles(); renderBattleHUD(); });
+  GameEvents.on('battle:updated', renderBattleHUD);
   GameEvents.on('grid:deadlock', () => toggleModal('modal-panic', true));
+  GameEvents.on('battle:waveCleared', (data) => showWaveResultModal(true, data));
+  GameEvents.on('battle:defeated', (data) => showWaveResultModal(false, data));
 }
 
-/** Единая перерисовка активного экрана (вызывается из js/main.js) */
+function bindEvents() {
+  document.querySelectorAll('#bottom-nav [data-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => switchScreen(btn.dataset.tab));
+  });
+  document.querySelectorAll('[data-close-modal]').forEach((btn) => {
+    btn.addEventListener('click', () => toggleModal(btn.dataset.closeModal, false));
+  });
+
+  document.getElementById('btn-open-profile')?.addEventListener('click', () => openChronicle('profile'));
+  document.getElementById('btn-open-settings')?.addEventListener('click', () => { renderSettingsModal(); toggleModal('modal-settings', true); });
+  document.getElementById('btn-open-chapters')?.addEventListener('click', () => openChapterSelectModal());
+  document.getElementById('btn-open-quests')?.addEventListener('click', () => openQuestsModal());
+  document.getElementById('btn-open-siege')?.addEventListener('click', () => openModeModal('endless'));
+  document.getElementById('btn-open-rift')?.addEventListener('click', () => openModeModal('rift'));
+
+  document.getElementById('btn-start-campaign')?.addEventListener('click', () => {
+    GameEvents.emit('battle:start', { mode: 'campaign' });
+    switchScreen('battle');
+  });
+  document.getElementById('btn-retreat-citadel')?.addEventListener('click', () => switchScreen('citadel'));
+  document.getElementById('btn-attack-now')?.addEventListener('click', () => runClashSequence(false));
+  document.getElementById('btn-leader-ult')?.addEventListener('click', () => GameEvents.emit('battle:triggerUltimate'));
+
+  ['undo', 'swap', 'purge'].forEach((type) => {
+    document.getElementById(`btn-tac-${type}`)?.addEventListener('click', () => GameEvents.emit('grid:useTactic', { type }));
+  });
+  document.getElementById('btn-item-heal')?.addEventListener('click', () => GameEvents.emit('battle:usePotion'));
+  document.getElementById('btn-item-scroll')?.addEventListener('click', () => GameEvents.emit('battle:useSurgeScroll'));
+
+  document.getElementById('btn-panic-rescue')?.addEventListener('click', () => { toggleModal('modal-panic', false); GameEvents.emit('grid:useTactic', { type: 'purge' }); });
+  document.getElementById('btn-panic-attack')?.addEventListener('click', () => { toggleModal('modal-panic', false); runClashSequence(true); });
+}
+
 export function renderAll() {
   renderTopHUD();
   if (DOM.activeScreen === 'citadel') renderCitadelScreen();
   else if (DOM.activeScreen === 'barracks') renderBarracksScreen();
   else if (DOM.activeScreen === 'forge') renderForgeScreen();
   else if (DOM.activeScreen === 'shop') renderShopScreen();
-  else if (DOM.activeScreen === 'battle') {
-    renderBattleHUD();
-    renderGridTiles();
-  }
+  else if (DOM.activeScreen === 'battle') { renderBattleHUD(); renderGridTiles(); }
 }
 
-/** Переключение активного экрана и управление циклом requestAnimationFrame */
-export function switchScreen(screenId) {
-  DOM.activeScreen = screenId;
-  Object.entries(DOM.screens).forEach(([id, el]) => {
-    if (el) el.classList.toggle('is-active', id === screenId);
-  });
-  document.querySelectorAll('#bottom-nav [data-tab]').forEach((btn) => {
-    btn.classList.toggle('is-active', btn.dataset.tab === screenId);
-  });
-  GameEvents.emit('render:loopMode', { active: screenId === 'battle' });
-  renderAll();
-}
-/** Обновление верхней шапки ресурсов и карточки Лорда */
 export function renderTopHUD() {
   const { resources, profile } = getState();
-  if (DOM.hud.gold) DOM.hud.gold.textContent = formatNumber(resources.gold);
-  if (DOM.hud.shards) DOM.hud.shards.textContent = formatNumber(resources.darkShards);
-  if (DOM.hud.ingots) DOM.hud.ingots.textContent = formatNumber(resources.ingots);
-  if (DOM.hud.lordName) DOM.hud.lordName.textContent = profile.callsign || t('default_lord_name');
-  if (DOM.hud.lordLevel) DOM.hud.lordLevel.textContent = `${t('lvl_short')} ${profile.lordLevel}`;
-  if (DOM.hud.lordCrest) DOM.hud.lordCrest.dataset.crest = String(profile.emblemId || 'crest_crow');
+  const reqXp = getLordXpRequired(profile.lordLevel);
+  const nameEl = document.getElementById('hud-lord-name');
+  if (nameEl) nameEl.textContent = `${(profile.callsign || 'ЛОРД ЦИТАДЕЛИ').toUpperCase()} Ур. ${profile.lordLevel}`;
+  const xpFill = document.getElementById('hud-lord-xp-fill');
+  if (xpFill) xpFill.style.width = `${Math.min(100, Math.round((profile.lordXp / Math.max(1, reqXp)) * 100))}%`;
+
+  ['res-gold', 'battle-res-gold'].forEach((id) => { const n = document.getElementById(id); if (n) n.textContent = fmt(resources.gold); });
+  ['res-shards', 'battle-res-shards'].forEach((id) => { const n = document.getElementById(id); if (n) n.textContent = fmt(resources.darkShards); });
+  const ing = document.getElementById('res-ingots');
+  if (ing) ing.textContent = fmt(resources.ingots);
 }
 
-/** Управление открытием/закрытием модальных окон через класс is-hidden */
-function toggleModal(modalId, isOpen) {
-  const el = document.getElementById(modalId);
-  if (el) el.classList.toggle('is-hidden', !isOpen);
-}
-
-/** Привязка навигации, кнопок боя и модальных окон под разметку index.html */
-function bindNavigation() {
-  document.querySelectorAll('#bottom-nav [data-tab]').forEach((btn) => {
-    btn.addEventListener('click', () => switchScreen(btn.dataset.tab));
-  });
-
-  document.getElementById('btn-open-profile')?.addEventListener('click', () => openChronicle('profile'));
-  document.getElementById('btn-open-settings')?.addEventListener('click', () => {
-    renderSettingsModal();
-    toggleModal('modal-settings', true);
-  });
-
-  document.querySelectorAll('[data-close-modal]').forEach((btn) => {
-    btn.addEventListener('click', () => toggleModal(btn.dataset.closeModal, false));
-  });
-
-  document.getElementById('btn-retreat-citadel')?.addEventListener('click', () => switchScreen('citadel'));
-  document.getElementById('btn-attack-now')?.addEventListener('click', () => GameEvents.emit('battle:triggerAttack'));
-  document.getElementById('btn-leader-ult')?.addEventListener('click', () => GameEvents.emit('battle:triggerUltimate'));
-
-  ['undo', 'swap', 'purge'].forEach((tactic) => {
-    document.getElementById(`btn-tac-${tactic}`)?.addEventListener('click', () => {
-      GameEvents.emit('grid:useTactic', { type: tactic });
+export function renderCitadelScreen() {
+  const st = getState();
+  const pinsRoot = document.getElementById('citadel-buildings-pins');
+  if (pinsRoot) {
+    clear(pinsRoot);
+    CITADEL_BUILDINGS.forEach((bld) => {
+      const lvl = st.buildings[bld.id] || 1;
+      const pin = el('div', `citadel-pin citadel-pin--${bld.id}`);
+      pin.append(el('span', 'citadel-pin__name', `${t(bld.nameKey).toUpperCase()} • Ур. ${lvl}`));
+      if (bld.id === 'altar') {
+        const pending = getAltarPendingShards();
+        const cBtn = el('button', 'btn btn--gold', `ЗАБРАТЬ +${pending}`);
+        cBtn.style.padding = '2px 8px';
+        cBtn.disabled = pending <= 0;
+        cBtn.addEventListener('click', (e) => { e.stopPropagation(); collectAltarShards(); });
+        pin.appendChild(cBtn);
+      }
+      pin.addEventListener('click', () => openBuildingModal(bld));
+      pinsRoot.appendChild(pin);
     });
-  });
-
-  document.getElementById('btn-start-campaign')?.addEventListener('click', () => {
-    GameEvents.emit('battle:start', { mode: 'campaign' });
-    switchScreen('battle');
-  });
-  document.getElementById('btn-start-endless')?.addEventListener('click', () => {
-    GameEvents.emit('battle:start', { mode: 'endless' });
-    switchScreen('battle');
-  });
-  document.getElementById('btn-start-rift')?.addEventListener('click', () => {
-    GameEvents.emit('battle:start', { mode: 'rift' });
-    switchScreen('battle');
-  });
-
-  document.getElementById('btn-panic-rescue')?.addEventListener('click', () => {
-    toggleModal('modal-panic', false);
-    GameEvents.emit('grid:useTactic', { type: 'purge' });
-  });
-  document.getElementById('btn-panic-attack')?.addEventListener('click', () => {
-    toggleModal('modal-panic', false);
-    GameEvents.emit('battle:triggerAttack', { panicPenalty: true });
-  });
+  }
+  const ch = CHAPTERS.find((c) => c.id === st.campaign.chapter) || CHAPTERS[0];
+  const seal = DARK_SEALS.find((s) => s.id === st.campaign.darkSeal) || DARK_SEALS[0];
+  const chSum = document.getElementById('citadel-chapter-summary');
+  if (chSum) chSum.textContent = `ГЛАВА ${ch.id}: ${t(ch.nameKey).toUpperCase()}`;
+  const sealSum = document.getElementById('citadel-seal-summary');
+  if (sealSum) sealSum.textContent = `Печать Тьмы: ${t(seal.nameKey)}`;
+  const siegeRec = document.getElementById('citadel-siege-record');
+  if (siegeRec) siegeRec.textContent = `Рекорд: ${st.stats?.maxSiegeWave || 0} волн`;
 }
+const ROLE_GLYPHS = { infantry: '⚔️', ranged: '🏹', tank: '🛡️', siege: '☄️' };
 
-/** Отрисовка боевого HUD: HP сторон, таймер Босса, Ярость и заряды тактик */
 export function renderBattleHUD() {
   const st = getState();
-  const battle = st.battle;
-  if (!battle) return;
+  const b = st.battle;
+  const tiles = st.grid?.tiles || [];
+  const ldr = LEADERS.find((l) => l.id === st.commanders.activeId) || LEADERS[0];
 
-  const leader = LEADERS.find((l) => l.id === st.commanders.activeId) || LEADERS[0];
-  const heroHp = battle.heroHp ?? leader.baseHp;
-  const heroMaxHp = battle.heroMaxHp ?? leader.baseHp;
-  const enemyHp = battle.enemyHp ?? 18;
-  const enemyMaxHp = battle.enemyMaxHp ?? 18;
+  const armyEl = document.getElementById('army-counter-text');
+  if (armyEl) armyEl.textContent = `👥 АРМИЯ: ${tiles.length}/16`;
 
-  const enemyFill = document.getElementById('enemy-hp-fill');
-  const enemyText = document.getElementById('enemy-hp-text');
-  if (enemyFill) enemyFill.style.width = `${Math.max(0, Math.min(100, (enemyHp / Math.max(1, enemyMaxHp)) * 100))}%`;
-  if (enemyText) enemyText.textContent = `${formatNumber(enemyHp)} / ${formatNumber(enemyMaxHp)}`;
+  const heroHp = b?.playerHp ?? ldr.baseHp;
+  const heroMax = b?.playerMaxHp ?? ldr.baseHp;
+  const hpPct = `${Math.max(0, Math.min(100, (heroHp / Math.max(1, heroMax)) * 100))}%`;
 
-  const heroFill = document.getElementById('leader-hp-fill');
-  const heroText = document.getElementById('leader-hp-text');
-  if (heroFill) heroFill.style.width = `${Math.max(0, Math.min(100, (heroHp / Math.max(1, heroMaxHp)) * 100))}%`;
-  if (heroText) heroText.textContent = `${formatNumber(heroHp)} / ${formatNumber(heroMaxHp)}`;
+  ['leader-hp-fill', 'leader-hp-fill-bottom'].forEach((id) => { const n = document.getElementById(id); if (n) n.style.width = hpPct; });
+  const topHpTxt = document.getElementById('leader-hp-text');
+  if (topHpTxt) topHpTxt.textContent = `${fmt(heroHp)} HP`;
+  const botHpTxt = document.getElementById('leader-hp-text-bottom');
+  if (botHpTxt) botHpTxt.textContent = `${fmt(heroHp)} / ${fmt(heroMax)}`;
 
-  const waveBadge = document.getElementById('enemy-chapter-wave');
-  if (waveBadge) waveBadge.textContent = `${t('chapter_short')} ${battle.chapter || 1} • ${t('wave_label')} ${battle.wave || 1}`;
+  const ldrTitle = t(ldr.nameKey).toUpperCase();
+  const miniName = document.getElementById('battle-mini-name');
+  if (miniName) miniName.textContent = ldrTitle;
+  const botName = document.getElementById('battle-leader-name');
+  if (botName) botName.textContent = `ПОЛКОВОДЕЦ: ${ldrTitle}`;
 
-  const bossBadge = document.getElementById('boss-timer-badge');
-  if (bossBadge) {
-    bossBadge.classList.toggle('is-hidden', !battle.isBoss);
-    if (battle.isBoss) bossBadge.textContent = `⏳ ${battle.bossCountdown ?? 5}`;
+  const enemy = b?.enemy;
+  const waveEl = document.getElementById('enemy-chapter-wave');
+  if (waveEl) waveEl.textContent = `ВОЛНА ${enemy?.wave || 1}/${enemy?.maxWaves || 15}`;
+  const enemyBadge = document.getElementById('enemy-name-badge');
+  if (enemyBadge && enemy) enemyBadge.textContent = `${t(enemy.nameKey)} (${fmt(enemy.currentHp)}/${fmt(enemy.maxHp)} HP)`;
+
+  const bossText = document.getElementById('boss-countdown-text');
+  if (bossText) {
+    if (enemy?.isBoss) bossText.textContent = `БОСС: УДАР ЧЕРЕЗ ${enemy.swipeTimer} ХОД.`;
+    else {
+      const toBoss = 5 - (((enemy?.wave || 1) - 1) % 5);
+      bossText.textContent = `БОСС: ЧЕРЕЗ ${toBoss} ВОЛН.`;
+    }
   }
 
-  const ragePct = Math.max(0, Math.min(100, ((battle.rage || 0) / (leader.rageMax || 100)) * 100));
+  const rage = Math.max(0, Math.min(100, b?.rage || 0));
+  const arc = document.getElementById('rage-arc-progress');
+  if (arc) arc.setAttribute('stroke-dashoffset', String(110 - (110 * rage) / 100));
+  const ultTxt = document.getElementById('ult-rage-text');
+  if (ultTxt) ultTxt.textContent = `${Math.floor(rage)}%`;
   const ultBtn = document.getElementById('btn-leader-ult');
-  const ultFill = document.getElementById('ult-rage-fill');
-  const ultText = document.getElementById('ult-rage-text');
-  if (ultFill) ultFill.style.width = `${ragePct}%`;
-  if (ultText) ultText.textContent = `${Math.floor(ragePct)}%`;
-  if (ultBtn) ultBtn.disabled = ragePct < 100;
-
-  const nextPreview = document.getElementById('next-unit-preview');
-  if (nextPreview) nextPreview.textContent = String(st.grid?.nextSpawnRank || 2);
+  if (ultBtn) ultBtn.disabled = rage < 100;
 
   const scrolls = st.resources.scrolls || 0;
-  ['count-undo', 'count-swap', 'count-purge'].forEach((id) => {
-    const el = document.getElementById(id);
-    if (el) el.textContent = String(scrolls);
-  });
+  ['count-undo', 'count-swap', 'count-purge'].forEach((id) => { const n = document.getElementById(id); if (n) n.textContent = String(scrolls); });
+  const healEl = document.getElementById('count-heal');
+  if (healEl) healEl.textContent = `x${b?.potions ?? 3}`;
+  const scrEl = document.getElementById('count-scroll');
+  if (scrEl) scrEl.textContent = `x${b?.surgeScrolls ?? 2}`;
 }
 
-/** Рендер рунической сетки 4×4 через пул DOM-плиток по tile.id */
 export function renderGridTiles() {
-  if (!DOM.gridLayer) return;
+  const layer = document.getElementById('grid-tiles-layer');
+  if (!layer) return;
   const st = getState();
   const tiles = st.grid?.tiles || [];
   const activeIds = new Set();
@@ -296,217 +263,347 @@ export function renderGridTiles() {
     activeIds.add(tile.id);
     let node = DOM.tilePool.get(tile.id);
     if (!node) {
-      node = createTileElement(tile);
+      node = el('div', 'unit-tile');
+      node.dataset.tileId = String(tile.id);
+      const ped = el('div', 'unit-tile__pedestal');
+      ped.append(el('span', 'unit-tile__glyph', '⚔️'));
+      node.append(ped, el('span', 'unit-tile__rank', String(tile.rank)));
       DOM.tilePool.set(tile.id, node);
-      DOM.gridLayer.appendChild(node);
+      layer.appendChild(node);
     }
-    updateTileElement(node, tile, st);
+    const tx = `calc(${tile.col * 100}% + ${tile.col} * var(--cell-gap))`;
+    const ty = `calc(${tile.row * 100}% + ${tile.row} * var(--cell-gap))`;
+    node.style.transform = `translate3d(${tx}, ${ty}, 0)`;
+    node.dataset.rank = String(tile.rank);
+    node.classList.toggle('is-selected', st.grid?.swapSourceId === tile.id);
+
+    const unit = UNIT_CARDS.find((u) => u.id === st.army?.equippedCards?.[tile.rank]) || UNIT_CARDS.find((u) => u.rank === tile.rank);
+    const glyph = node.querySelector('.unit-tile__glyph');
+    if (glyph && unit) glyph.textContent = ROLE_GLYPHS[unit.role] || '⚔️';
+    const badge = node.querySelector('.unit-tile__rank');
+    if (badge) badge.textContent = String(tile.rank);
   });
 
   for (const [id, node] of DOM.tilePool.entries()) {
-    if (!activeIds.has(id)) {
-      node.remove();
-      DOM.tilePool.delete(id);
-    }
+    if (!activeIds.has(id)) { node.remove(); DOM.tilePool.delete(id); }
   }
 }
 
-const ROLE_GLYPHS = { infantry: '⚔️', ranged: '🏹', tank: '🛡️', siege: '☄️' };
-const MISSING_SPRITES = new Set();
-
-function createTileElement(tile) {
-  const card = createEl('div', 'unit-tile');
-  card.dataset.tileId = String(tile.id);
-  const fallback = createEl('span', 'unit-tile__glyph', '⚔️');
-  const img = createEl('img', 'unit-tile__sprite');
-  img.alt = '';
-  img.decoding = 'async';
-  img.hidden = true;
-  img.addEventListener('error', () => {
-    if (img.dataset.spriteFile) MISSING_SPRITES.add(img.dataset.spriteFile);
-    img.hidden = true;
-    fallback.hidden = false;
-  });
-  img.addEventListener('load', () => {
-    img.hidden = false;
-    fallback.hidden = true;
-  });
-  const badge = createEl('span', 'unit-tile__rank');
-  card.append(fallback, img, badge);
-  return card;
-}
-
-function updateTileElement(node, tile, st) {
-  const tx = `calc(${tile.col * 100}% + ${tile.col} * var(--cell-gap))`;
-  const ty = `calc(${tile.row * 100}% + ${tile.row} * var(--cell-gap))`;
-  node.style.transform = `translate3d(${tx}, ${ty}, 0)`;
-  node.dataset.rank = String(tile.rank);
-  node.classList.toggle('is-merging', Boolean(tile.justMerged));
-  node.classList.toggle('is-selected', st.grid?.swapSourceId === tile.id);
-
-  const unitId = st.army?.equippedCards?.[tile.rank];
-  const unit = UNIT_CARDS.find((u) => u.id === unitId) || UNIT_CARDS.find((u) => u.rank === tile.rank);
-  const glyph = node.querySelector('.unit-tile__glyph');
-  if (glyph && unit) glyph.textContent = ROLE_GLYPHS[unit.role] || '⚔️';
-
-  const img = node.querySelector('.unit-tile__sprite');
-  if (img && unit && img.dataset.unitId !== unit.id) {
-    img.dataset.unitId = unit.id;
-    img.dataset.spriteFile = unit.sprite;
-    if (!MISSING_SPRITES.has(unit.sprite)) {
-      img.src = `assets/units/${unit.sprite}`;
-    } else {
-      img.hidden = true;
-      if (glyph) glyph.hidden = false;
-    }
-  }
-  const badge = node.querySelector('.unit-tile__rank');
-  if (badge) badge.textContent = String(tile.rank);
-}
-
-
-
-
-/** Рендер экрана Цитадели: 4 постройки, выбор Главы и Печатей Тьмы */
-export function renderCitadelScreen() {
+function runClashSequence(isPanicAttack) {
   const st = getState();
-  const grid = document.getElementById('citadel-buildings-grid');
-  if (grid) {
-    clearEl(grid);
-    CITADEL_BUILDINGS.forEach((bld) => {
-      const lvl = st.buildings[bld.id] || 1;
-      const isMax = lvl >= bld.maxLevel;
-      const cost = Math.round(bld.baseGoldCost * Math.pow(bld.costGrowth, lvl - 1));
-      const card = createEl('article', 'building-card');
-      card.append(
-        createEl('div', 'building-card__title', `${t(bld.nameKey)} (${t('lvl_short')} ${lvl}/${bld.maxLevel})`),
-        createEl('p', 'building-card__lvl', t(bld.descKey))
-      );
-      if (bld.id === 'altar') {
-        const pending = getAltarPendingShards();
-        const collectBtn = createEl('button', 'btn-gothic', `${t('claim_shards')} (+${pending})`);
-        collectBtn.disabled = pending <= 0;
-        collectBtn.addEventListener('click', () => collectAltarShards());
-        card.appendChild(collectBtn);
-      }
-      const upgBtn = createEl('button', 'btn-gothic', isMax ? t('max_level') : `${t('upgrade')} (${formatNumber(cost)})`);
-      upgBtn.disabled = isMax || st.resources.gold < cost;
-      upgBtn.addEventListener('click', () => upgradeBuilding(bld.id));
-      card.appendChild(upgBtn);
-      grid.appendChild(card);
-    });
+  const tiles = st.grid?.tiles || [];
+  const enemy = st.battle?.enemy;
+  if (!enemy || tiles.length === 0) return;
+
+  const overlay = document.getElementById('clash-stage-overlay');
+  const alliesBox = document.getElementById('clash-allies-squad');
+  const enemiesBox = document.getElementById('clash-enemies-squad');
+  const logEl = document.getElementById('clash-log-banner');
+  if (!overlay || !alliesBox || !enemiesBox) {
+    GameEvents.emit('battle:triggerAttack', { isPanicAttack });
+    return;
   }
 
-  const chBox = document.getElementById('chapter-selector');
-  if (chBox) {
-    clearEl(chBox);
-    CHAPTERS.forEach((ch) => {
-      const unlocked = (st.buildings.keep || 1) >= ch.keepReq;
-      const btn = createEl('button', `btn-gothic ${st.campaign.chapter === ch.id ? 'is-active' : ''}`, `${t('chapter_short')} ${ch.id}`);
-      btn.disabled = !unlocked;
-      btn.addEventListener('click', () => mutateState((d) => { d.campaign.chapter = ch.id; d.campaign.wave = 1; }));
-      chBox.appendChild(btn);
-    });
-  }
+  clear(alliesBox);
+  clear(enemiesBox);
+  tiles.forEach((tile) => {
+    const unit = UNIT_CARDS.find((u) => u.rank === tile.rank);
+    alliesBox.appendChild(el('div', 'clash-unit-token', `${ROLE_GLYPHS[unit?.role] || '⚔️'} Ранг ${tile.rank}`));
+  });
+  enemiesBox.appendChild(el('div', 'clash-unit-token', `${enemy.isBoss ? '👹 БОСС' : '💀 ВРАГ'}: ${t(enemy.nameKey)} (${fmt(enemy.currentHp)} HP)`));
 
-  const sealBox = document.getElementById('seal-selector');
-  if (sealBox) {
-    clearEl(sealBox);
-    DARK_SEALS.forEach((seal) => {
-      const btn = createEl('button', `btn-gothic ${st.campaign.darkSeal === seal.id ? 'is-active' : ''}`, t(seal.nameKey));
-      btn.addEventListener('click', () => mutateState((d) => { d.campaign.darkSeal = seal.id; }));
-      sealBox.appendChild(btn);
-    });
-  }
+  if (logEl) logEl.textContent = 'Отряд переходит в наступление!';
+  overlay.classList.remove('is-hidden');
+
+  setTimeout(() => {
+    GameEvents.emit('battle:triggerAttack', { isPanicAttack });
+    overlay.classList.add('is-hidden');
+  }, 650);
 }
-
-/** Рендер Казарм: выбор Полководца, 55 карточек бойцов и прокачка слотов */
 export function renderBarracksScreen() {
   const st = getState();
-  const leadersBox = document.getElementById('leaders-strip');
-  if (leadersBox) {
-    clearEl(leadersBox);
+  const leadersRow = document.getElementById('leaders-strip');
+  if (leadersRow) {
+    clear(leadersRow);
+    leadersRow.appendChild(el('div', 'rank-diamond-badge', '👑'));
     LEADERS.forEach((ldr) => {
       const unlocked = Boolean(st.commanders.unlocked[ldr.id]);
-      const isSelected = st.commanders.activeId === ldr.id;
-      const btn = createEl('button', `btn-gothic ${isSelected ? 'is-active' : ''}`, `${t(ldr.nameKey)}${unlocked ? '' : ' 🔒'}`);
-      btn.addEventListener('click', () => {
-        if (unlocked) mutateState((d) => { d.commanders.activeId = ldr.id; });
-      });
-      leadersBox.appendChild(btn);
+      const active = st.commanders.activeId === ldr.id;
+      const card = el('div', `roster-card ${active ? 'is-equipped' : ''}`);
+      card.append(
+        el('div', 'roster-card__stars', active ? 'ВЫБРАН' : (unlocked ? 'ДОСТУПЕН' : '🔒 ЗАБЛОКИРОВАН')),
+        el('div', 'roster-card__name', t(ldr.nameKey)),
+        el('div', 'roster-card__meta', `${ldr.baseHp} HP`)
+      );
+      card.addEventListener('click', () => openLeaderDetailModal(ldr));
+      leadersRow.appendChild(card);
     });
   }
 
-  const grid = document.getElementById('barracks-ranks-grid');
-  if (!grid) return;
-  clearEl(grid);
-  UNIT_CARDS.forEach((unit) => {
-    const uState = st.army.unlockedCards[unit.id];
-    const isEquipped = st.army.equippedCards[unit.rank] === unit.id;
-    const slotLvl = st.army.slotLevels[unit.rank] || 1;
-    const slotCost = getSlotUpgradeCost(slotLvl);
+  const ranksGrid = document.getElementById('barracks-ranks-grid');
+  if (!ranksGrid) return;
+  clear(ranksGrid);
 
-    const card = createEl('article', `unit-card ${isEquipped ? 'is-equipped' : ''}`);
-    card.append(
-      createEl('div', 'unit-card__stars', `[${unit.rank}] ★${uState?.stars || 1}`),
-      createEl('h4', '', t(unit.nameKey)),
-      createEl('p', '', t(unit.skillKey))
-    );
-    if (uState) {
-      const eqBtn = createEl('button', 'btn-gothic', isEquipped ? t('equipped') : t('equip'));
-      eqBtn.disabled = isEquipped;
-      eqBtn.addEventListener('click', () => mutateState((d) => { d.army.equippedCards[unit.rank] = unit.id; }, 'army:updated'));
-      const upgBtn = createEl('button', 'btn-gothic', `${t('lvl_short')} ${slotLvl}→${slotLvl + 1} (${formatNumber(slotCost)})`);
-      upgBtn.disabled = slotLvl >= GAME_CONFIG.slotMaxLevel || st.resources.gold < slotCost;
-      upgBtn.addEventListener('click', () => upgradeSlot(unit.rank));
-      card.append(eqBtn, upgBtn);
-    }
-    grid.appendChild(card);
+  RANKS.forEach((rMeta) => {
+    const row = el('div', 'rank-row-panel');
+    row.appendChild(el('div', 'rank-diamond-badge', String(rMeta.rank)));
+    const cardsOfRank = UNIT_CARDS.filter((u) => u.rank === rMeta.rank);
+    cardsOfRank.forEach((unit) => {
+      const uState = st.army.unlockedCards[unit.id];
+      const equipped = st.army.equippedCards[unit.rank] === unit.id;
+      const card = el('div', `roster-card ${equipped ? 'is-equipped' : ''}`);
+      card.append(
+        el('div', 'roster-card__stars', equipped ? 'В СТРОЮ' : `★${uState?.stars || 1}`),
+        el('div', 'roster-card__name', t(unit.nameKey)),
+        el('div', 'roster-card__meta', `⚔️ Урон: ${rMeta.baseDmg}`)
+      );
+      card.addEventListener('click', () => openUnitDetailModal(unit, rMeta));
+      row.appendChild(card);
+    });
+    ranksGrid.appendChild(row);
   });
 }
 
-/** Рендер Кузницы: переплавка 50 лишних фрагментов в 5 Слитков Тьмы */
 export function renderForgeScreen() {
   const st = getState();
-  const box = document.getElementById('forge-content');
-  if (!box) return;
-  clearEl(box);
-  UNIT_CARDS.forEach((unit) => {
-    const uState = st.army.unlockedCards[unit.id];
-    if (!uState || (uState.shards || 0) < 50) return;
-    const row = createEl('div', 'stat-card');
-    const btn = createEl('button', 'btn-gothic', `${t(unit.nameKey)}: 50 → 5 🧱`);
-    btn.addEventListener('click', () => smeltFragments(unit.id));
-    row.appendChild(btn);
-    box.appendChild(row);
+  const root = document.getElementById('forge-content');
+  if (!root) return;
+  clear(root);
+
+  // Колонка 1: Закалка типов войск
+  const col1 = el('div', 'forge-panel-box');
+  col1.appendChild(el('h3', '', 'ЗАКАЛКА ТИПОВ ВОЙСК'));
+  [
+    { id: 'infantry', label: '⚔️ Лёгкая пехота', desc: 'Ранги 2, 8, 64, 512' },
+    { id: 'ranged', label: '🏹 Стрелки и маги', desc: 'Ранги 4, 32, 256' },
+    { id: 'tank', label: '🛡️ Тяжёлая броня', desc: 'Ранги 16, 128' },
+    { id: 'siege', label: '☄️ Осадные орудия', desc: 'Ранги 1024, 2048' }
+  ].forEach((tRow) => {
+    const lvl = st.forge?.temper?.[tRow.id] || 1;
+    const cost = 400 + lvl * 200;
+    const item = el('div', 'stat-card');
+    const btn = el('button', 'btn-gothic', `Ур. ${lvl} • Улучшить (${fmt(cost)})`);
+    btn.style.width = '100%';
+    btn.style.marginTop = '4px';
+    btn.disabled = st.resources.gold < cost;
+    btn.addEventListener('click', () => {
+      mutateState((d) => {
+        d.resources.gold -= cost;
+        d.forge = d.forge || { temper: {} };
+        d.forge.temper[tRow.id] = lvl + 1;
+      });
+    });
+    item.append(el('div', '', `${tRow.label} (+${(lvl - 1) * 5}%)`), el('small', '', tRow.desc), btn);
+    col1.appendChild(item);
   });
-  if (!box.firstChild) box.appendChild(createEl('p', '', t('forge_no_surplus')));
+
+  // Колонка 2: Руны сетки 4x4
+  const col2 = el('div', 'forge-panel-box');
+  col2.appendChild(el('h3', '', 'РУНЫ СЕТКИ 4×4'));
+  col2.appendChild(el('p', 'stat-card', 'Угловая наковальня: +15% урона при слиянии в углах поля.'));
+  col2.appendChild(el('p', 'stat-card', 'Рекруты ранга 4: повышенный шанс призыва бойца 4-го ранга.'));
+  const reforgeBtn = el('button', 'btn btn--gold', '🔥 ПЕРЕКОВАТЬ РУНЫ (10 Слитков)');
+  reforgeBtn.disabled = (st.resources.ingots || 0) < 10;
+  reforgeBtn.addEventListener('click', () => {
+    mutateState((d) => { d.resources.ingots -= 10; d.resources.scrolls += 1; });
+  });
+  col2.appendChild(reforgeBtn);
+
+  // Колонка 3: Переплавка осколков и Печати Полководца
+  const col3 = el('div', 'forge-panel-box');
+  col3.appendChild(el('h3', '', 'ПЕРЕПЛАВКА И ПЕЧАТИ'));
+  const surplusUnit = UNIT_CARDS.find((u) => (st.army.unlockedCards[u.id]?.shards || 0) >= 50);
+  const meltBtn = el('button', 'btn-gothic', surplusUnit ? `Переплавить 50 → 5 🧱` : 'Нужно 50 лишних фрагментов');
+  meltBtn.disabled = !surplusUnit;
+  meltBtn.addEventListener('click', () => { if (surplusUnit) smeltFragments(surplusUnit.id); });
+  col3.append(
+    el('div', 'stat-card', 'Обмен лишних фрагментов: 50 → +5 Слитков Тьмы'),
+    meltBtn,
+    el('div', 'stat-card', 'Печать Жадности: +20% золота за Оверкилл'),
+    el('div', 'stat-card', 'Печать Быстрого Строя: +1 к стартовой Ярости')
+  );
+
+  root.append(col1, col2, col3);
 }
 
-/** Рендер Магазина: сундуки с гарантом Pity */
 export function renderShopScreen() {
   const st = getState();
-  const box = document.getElementById('shop-content');
-  if (!box) return;
-  clearEl(box);
-  SHOP_CHESTS.forEach((chest) => {
-    const card = createEl('article', 'shop-chest-card');
-    card.append(createEl('h3', '', t(chest.nameKey)), createEl('p', '', t(chest.descKey)));
-    const curVal = chest.currency === 'gold' ? st.resources.gold : st.resources.darkShards;
-    const btn = createEl('button', 'btn-gothic', `${t('open_chest')} (${formatNumber(chest.cost)})`);
-    btn.disabled = curVal < chest.cost;
+  const root = document.getElementById('shop-content');
+  if (!root) return;
+  clear(root);
+
+  const chestsRow = el('div', 'shop-chests-row');
+  SHOP_CHESTS.forEach((chest, idx) => {
+    const card = el('div', `shop-card ${idx === 1 ? 'shop-card--featured' : ''}`);
+    const cur = chest.currency === 'gold' ? st.resources.gold : st.resources.darkShards;
+    const btn = el('button', 'btn btn--gold', `${fmt(chest.cost)} ${chest.currency === 'gold' ? '🪙' : '🔮'}`);
+    btn.disabled = cur < chest.cost;
     btn.addEventListener('click', () => GameEvents.emit('shop:openChest', { chestId: chest.id }));
-    card.appendChild(btn);
-    box.appendChild(card);
+    card.append(el('h3', '', t(chest.nameKey)), el('div', '', '🧰'), el('p', '', t(chest.descKey)), btn);
+    chestsRow.appendChild(card);
+  });
+
+  const dailyRow = el('div', 'shop-daily-row');
+  [
+    { title: 'БЕСПЛАТНЫЙ ДАР', desc: '100 Золота', costText: 'БЕСПЛАТНО', canBuy: true, buy: () => mutateState((d) => { d.resources.gold += 100; }) },
+    { title: 'СВИТКИ ТАКТИКИ ×2', desc: '2 Свитка натиска', costText: '200 🪙', canBuy: st.resources.gold >= 200, buy: () => mutateState((d) => { d.resources.gold -= 200; d.resources.scrolls += 2; }) },
+    { title: 'ОСКОЛКИ ТЬМЫ ×15', desc: '15 Осколков', costText: '350 🪙', canBuy: st.resources.gold >= 350, buy: () => mutateState((d) => { d.resources.gold -= 350; d.resources.darkShards += 15; }) },
+    { title: 'СЛИТКИ ТЬМЫ ×5', desc: '5 Слитков Тьмы', costText: '500 🪙', canBuy: st.resources.gold >= 500, buy: () => mutateState((d) => { d.resources.gold -= 500; d.resources.ingots += 5; }) }
+  ].forEach((slot) => {
+    const card = el('div', 'shop-card');
+    const btn = el('button', 'btn-gothic', slot.costText);
+    btn.disabled = !slot.canBuy;
+    btn.addEventListener('click', slot.buy);
+    card.append(el('h4', '', slot.title), el('p', '', slot.desc), btn);
+    dailyRow.appendChild(card);
+  });
+
+  root.append(el('h3', '', 'СУНДУКИ ПРИЗЫВА'), chestsRow, el('h3', '', 'ЕЖЕДНЕВНАЯ ЛАВКА'), dailyRow);
+}
+
+function openUniversalModal(title, renderFn) {
+  const titleEl = document.getElementById('universal-modal-title');
+  const bodyEl = document.getElementById('universal-modal-body');
+  if (!titleEl || !bodyEl) return;
+  titleEl.textContent = title;
+  clear(bodyEl);
+  renderFn(bodyEl);
+  toggleModal('modal-universal', true);
+}
+
+function openBuildingModal(bld) {
+  openUniversalModal(`${t(bld.nameKey).toUpperCase()}`, (body) => {
+    const st = getState();
+    const lvl = st.buildings[bld.id] || 1;
+    const isMax = lvl >= bld.maxLevel;
+    const cost = Math.round(bld.baseGoldCost * Math.pow(bld.costGrowth, lvl - 1));
+    const grid = el('div', 'modal-split-2col');
+    const left = el('div', 'stat-card');
+    left.append(el('h3', '', `Уровень ${lvl} / ${bld.maxLevel}`), el('p', '', t(bld.descKey)));
+    const right = el('div', 'stat-card');
+    const upgBtn = el('button', 'btn btn--gold', isMax ? 'МАКС. УРОВЕНЬ' : `УЛУЧШИТЬ ДО УР. ${lvl + 1} (${fmt(cost)} 🪙)`);
+    upgBtn.disabled = isMax || st.resources.gold < cost;
+    upgBtn.addEventListener('click', () => { upgradeBuilding(bld.id); openBuildingModal(bld); });
+    right.append(el('p', '', `Следующее улучшение усиливает бонусы постройки.`), upgBtn);
+    if (bld.id === 'altar') {
+      const pending = getAltarPendingShards();
+      const cBtn = el('button', 'btn-gothic', `ЗАБРАТЬ (+${pending} 🔮)`);
+      cBtn.disabled = pending <= 0;
+      cBtn.addEventListener('click', () => { collectAltarShards(); openBuildingModal(bld); });
+      right.appendChild(cBtn);
+    }
+    grid.append(left, right);
+    body.appendChild(grid);
   });
 }
 
-function isChronicleOpen() {
-  const modal = document.getElementById('modal-chronicle');
-  return Boolean(modal && !modal.classList.contains('is-hidden'));
+function openChapterSelectModal() {
+  openUniversalModal('ВЫБОР ГЛАВЫ И СЛОЖНОСТИ', (body) => {
+    const st = getState();
+    const row = el('div', 'shop-chests-row');
+    CHAPTERS.slice(0, 3).forEach((ch) => {
+      const unlocked = (st.buildings.keep || 1) >= ch.keepReq;
+      const selected = st.campaign.chapter === ch.id;
+      const card = el('div', `shop-card ${selected ? 'shop-card--featured' : ''}`);
+      const btn = el('button', 'btn-gothic', unlocked ? (selected ? 'ВЫБРАНО' : 'ВЫБРАТЬ') : `🔒 Донжон Ур. ${ch.keepReq}`);
+      btn.disabled = !unlocked;
+      btn.addEventListener('click', () => { mutateState((d) => { d.campaign.chapter = ch.id; d.campaign.wave = 1; }); openChapterSelectModal(); });
+      card.append(el('h4', '', `ГЛАВА ${ch.id}: ${t(ch.nameKey)}`), el('p', '', `${ch.waves} волн`), btn);
+      row.appendChild(card);
+    });
+    const sealsRow = el('div', 'shop-daily-row');
+    DARK_SEALS.forEach((seal) => {
+      const btn = el('button', `btn-gothic ${st.campaign.darkSeal === seal.id ? 'is-active' : ''}`, t(seal.nameKey));
+      btn.addEventListener('click', () => { mutateState((d) => { d.campaign.darkSeal = seal.id; }); openChapterSelectModal(); });
+      sealsRow.appendChild(btn);
+    });
+    const okBtn = el('button', 'btn btn--gold', 'ПОДТВЕРДИТЬ ВЫБОР');
+    okBtn.addEventListener('click', () => toggleModal('modal-universal', false));
+    body.append(row, sealsRow, okBtn);
+  });
 }
 
-/** Открытие Летописи Лорда (5 вкладок: profile, vow, leaders, stats, achievements) */
+function openQuestsModal() {
+  openUniversalModal('ЗАДАНИЯ ЛОРДА', (body) => {
+    DAILY_QUESTS.forEach((q) => {
+      const row = el('div', 'stat-card');
+      const btn = el('button', 'btn btn--gold', 'ЗАБРАТЬ');
+      btn.addEventListener('click', () => mutateState((d) => { d.resources.gold += q.reward.gold || 100; }));
+      row.append(el('strong', '', `${t(q.nameKey)} (Цель: ${q.target}) `), btn);
+      body.appendChild(row);
+    });
+  });
+}
+
+function openModeModal(mode) {
+  const isSiege = mode === 'endless';
+  openUniversalModal(isSiege ? 'БЕСКОНЕЧНАЯ ОСАДА' : 'ПРОКЛЯТЫЙ РАЗЛОМ', (body) => {
+    const startBtn = el('button', 'btn btn--crimson', isSiege ? '⚔️ НАЧАТЬ ОСАДУ' : '🌀 ВОЙТИ В РАЗЛОМ');
+    startBtn.addEventListener('click', () => {
+      toggleModal('modal-universal', false);
+      GameEvents.emit('battle:start', { mode });
+      switchScreen('battle');
+    });
+    body.append(el('p', 'stat-card', isSiege ? 'Бесконечные волны врагов. Боссы каждые 10 волн.' : 'Ежедневное испытание с особыми модификаторами забега.'), startBtn);
+  });
+}
+
+function openLeaderDetailModal(ldr) {
+  openUniversalModal(t(ldr.nameKey).toUpperCase(), (body) => {
+    const st = getState();
+    const unlocked = Boolean(st.commanders.unlocked[ldr.id]);
+    const selBtn = el('button', 'btn btn--gold', unlocked ? 'ВЫБРАТЬ ЛИДЕРОМ' : `РАЗБЛОКИРОВАТЬ (${ldr.unlockCost})`);
+    selBtn.addEventListener('click', () => {
+      mutateState((d) => { d.commanders.unlocked[ldr.id] = true; d.commanders.activeId = ldr.id; });
+      toggleModal('modal-universal', false);
+    });
+    body.append(el('p', 'stat-card', `Здоровье: ${ldr.baseHp} HP • ${t(ldr.passiveKey)}`), el('p', 'stat-card', `Ульта: ${t(ldr.ultDescKey)}`), selBtn);
+  });
+}
+
+function openUnitDetailModal(unit, rMeta) {
+  openUniversalModal(`${t(unit.nameKey).toUpperCase()} (РАНГ ${unit.rank})`, (body) => {
+    const st = getState();
+    const slotLvl = st.army.slotLevels[unit.rank] || 1;
+    const cost = getSlotUpgradeCost(slotLvl);
+    const upgBtn = el('button', 'btn btn--gold', `УЛУЧШИТЬ СЛОТ Ур.${slotLvl}→${slotLvl + 1} (${fmt(cost)} 🪙)`);
+    upgBtn.disabled = st.resources.gold < cost;
+    upgBtn.addEventListener('click', () => { upgradeSlot(unit.rank); openUnitDetailModal(unit, rMeta); });
+
+    const eqBtn = el('button', 'btn-gothic', 'ВЗЯТЬ В СТРОЙ');
+    eqBtn.addEventListener('click', () => {
+      mutateState((d) => { d.army.equippedCards[unit.rank] = unit.id; }, 'army:updated');
+      toggleModal('modal-universal', false);
+    });
+    body.append(el('p', 'stat-card', `Базовый урон: ${rMeta.baseDmg} • ${t(unit.skillKey)}`), el('p', 'stat-card', t(unit.loreKey)), upgBtn, eqBtn);
+  });
+}
+
+function showWaveResultModal(victory, data = {}) {
+  const titleEl = document.getElementById('wave-result-title');
+  const bodyEl = document.getElementById('wave-result-body');
+  if (!titleEl || !bodyEl) return;
+  titleEl.textContent = victory ? `ВОЛНА ${data.wave || 1} ПОВЕРЖЕНА!` : 'ПОРАЖЕНИЕ';
+  clear(bodyEl);
+
+  if (victory) {
+    const nextBtn = el('button', 'btn btn--gold', 'ПРОДОЛЖИТЬ');
+    nextBtn.addEventListener('click', () => {
+      toggleModal('modal-wave-result', false);
+      GameEvents.emit('battle:nextWave');
+    });
+    bodyEl.append(el('p', 'stat-card', `Трофеи: +${fmt(data.gold || 50)} 🪙  +${fmt(data.shards || 0)} 🔮`), nextBtn);
+  } else {
+    finishBattleRun({ victory: false, goldLoot: data.gold || 0, shardsLoot: data.shards || 0 });
+    const citBtn = el('button', 'btn-gothic', 'В ЦИТАДЕЛЬ');
+    citBtn.addEventListener('click', () => { toggleModal('modal-wave-result', false); switchScreen('citadel'); });
+    const retryBtn = el('button', 'btn btn--crimson', 'НАЧАТЬ ЗАНОВО');
+    retryBtn.addEventListener('click', () => { toggleModal('modal-wave-result', false); GameEvents.emit('battle:start', { mode: 'campaign' }); });
+    bodyEl.append(el('p', 'stat-card', 'Ваш отряд пал в бою. Сохранено 70% добытого золота.'), citBtn, retryBtn);
+  }
+  toggleModal('modal-wave-result', true);
+}
+
 export function openChronicle(tabId = 'profile') {
   toggleModal('modal-chronicle', true);
   DOM.activeChronicleTab = tabId;
@@ -514,49 +611,41 @@ export function openChronicle(tabId = 'profile') {
     btn.classList.toggle('is-active', btn.dataset.ctab === tabId);
     btn.onclick = () => openChronicle(btn.dataset.ctab);
   });
-  renderChronicleTab(tabId);
-}
-
-function renderChronicleTab(tabId) {
   const body = document.getElementById('chronicle-body');
   if (!body) return;
-  clearEl(body);
+  clear(body);
   const st = getState();
 
   if (tabId === 'profile') {
-    const reqXp = getLordXpRequired(st.profile.lordLevel);
-    const nameInp = createEl('input', 'input-gothic');
-    nameInp.maxLength = 16;
-    nameInp.value = st.profile.callsign;
-    const saveBtn = createEl('button', 'btn-gothic', t('save_profile'));
-    saveBtn.addEventListener('click', () => updateProfileInfo({ callsign: nameInp.value }));
-    body.append(createEl('h3', '', `${t('lord_level')} ${st.profile.lordLevel} (XP: ${st.profile.lordXp}/${reqXp})`), nameInp, saveBtn);
+    const inp = el('input', 'btn-gothic');
+    inp.value = st.profile.callsign;
+    const save = el('button', 'btn btn--gold', 'СОХРАНИТЬ ПОЗЫВНОЙ');
+    save.addEventListener('click', () => updateProfileInfo({ callsign: inp.value }));
+    body.append(el('h3', '', `Уровень Лорда: ${st.profile.lordLevel}`), inp, save);
   } else if (tabId === 'vow') {
-    const grid = createEl('div', 'vow-grid');
+    const grid = el('div', 'vow-grid');
     VOW_30_DAYS.forEach((d) => {
-      const cell = createEl('div', `vow-day ${d.isMilestone ? 'is-milestone' : ''} ${d.day <= st.vow.day ? 'is-claimed' : ''}`, `${t('day_short')} ${d.day}`);
+      const cell = el('div', `vow-day ${d.isMilestone ? 'is-milestone' : ''} ${d.day <= st.vow.day ? 'is-claimed' : ''}`, `День ${d.day}`);
       if (d.day === st.vow.day + 1 && canClaimDailyVow()) {
-        const btn = createEl('button', 'btn-gothic', t('claim'));
-        btn.addEventListener('click', () => claimDailyVow());
-        cell.appendChild(btn);
+        const b = el('button', 'btn btn--gold', 'Забрать');
+        b.addEventListener('click', () => { claimDailyVow(); openChronicle('vow'); });
+        cell.appendChild(b);
       }
       grid.appendChild(cell);
     });
     body.appendChild(grid);
   } else if (tabId === 'leaders') {
-    body.appendChild(createEl('p', '', `${t(SEASON_LEAGUES.tiers[0].nameKey)} • ${t('weekly_cycle_label')}`));
+    body.appendChild(el('p', 'stat-card', `${t(SEASON_LEAGUES.tiers[0].nameKey)} • Седмица Тьмы — 7 дн.`));
   } else if (tabId === 'stats') {
-    const grid = createEl('div', 'stats-grid');
-    Object.entries(st.stats).forEach(([k, v]) => {
-      grid.appendChild(createEl('div', 'stat-card', `${k}: ${formatNumber(v)}`));
-    });
+    const grid = el('div', 'stats-grid');
+    Object.entries(st.stats).forEach(([k, v]) => grid.appendChild(el('div', 'stat-card', `${k}: ${fmt(v)}`)));
     body.appendChild(grid);
   } else if (tabId === 'achievements') {
     ACHIEVEMENTS.forEach((ach) => {
       const val = st.stats[ach.statKey] || 0;
       const tier = st.achievements[ach.id] || 0;
       const target = ach.tiers[tier] || ach.tiers[ach.tiers.length - 1];
-      body.appendChild(createEl('div', 'achievement-card', `${t(ach.nameKey)}: ${formatNumber(val)} / ${formatNumber(target)}`));
+      body.appendChild(el('div', 'achievement-card', `${t(ach.nameKey)}: ${fmt(val)} / ${fmt(target)}`));
     });
   }
 }
@@ -564,19 +653,14 @@ function renderChronicleTab(tabId) {
 function renderSettingsModal() {
   const body = document.getElementById('settings-body');
   if (!body) return;
-  clearEl(body);
-  const label = createEl('label', '', t('settings.lang'));
-  const sel = createEl('select', 'input-gothic');
+  clear(body);
+  const sel = el('select', 'btn-gothic');
   SUPPORTED_LANGUAGES.forEach((item) => {
-    const opt = createEl('option', '', item.label);
+    const opt = el('option', '', item.label);
     opt.value = item.code;
     if (item.code === getLanguage()) opt.selected = true;
     sel.appendChild(opt);
   });
-  sel.addEventListener('change', () => {
-    setLanguage(sel.value);
-    applyStaticTranslations();
-    renderAll();
-  });
-  body.append(label, sel);
+  sel.addEventListener('change', () => { setLanguage(sel.value); applyStaticTranslations(); renderAll(); });
+  body.append(el('label', '', t('settings.lang')), sel);
 }
