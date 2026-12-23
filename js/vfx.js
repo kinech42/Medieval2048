@@ -1,15 +1,17 @@
 /**
- * Модуль визуальных эффектов (VFX) и частиц на базе Canvas 2D
- * Использует объектные пулы без аллокаций в кадре (до 250 частиц)
+ * Модуль визуальных эффектов (VFX) и живой атмосферы на базе Canvas 2D
+ * Использует единый пул до 250 частиц без аллокаций в кадре
  */
 import { GameEvents } from './state.js';
 
-// Максимальная вместимость пулов для стабильных 60 FPS
-const MAX_PARTICLES = 250;
+// Вместимость пулов: 185 боевых частиц + 65 атмосферных = 250 всего
+const MAX_COMBAT_PARTICLES = 185;
+const MAX_AMBIENT_PARTICLES = 65;
+const MAX_PARTICLES = MAX_COMBAT_PARTICLES + MAX_AMBIENT_PARTICLES;
 const MAX_TEXTS = 40;
 const MAX_SHOCKWAVES = 16;
 
-// Палитры цветов в готическом стиле Цитадели Тьмы
+// Палитры цветов для боевых вспышек и слияний
 const VFX_PALETTE = Object.freeze({
     merge: ['#f59e0b', '#fbbf24', '#fef08a'],
     inspire: ['#a855f7', '#d946ef', '#f3e8ff'],
@@ -22,10 +24,23 @@ const VFX_PALETTE = Object.freeze({
     gold: ['#eab308', '#facc15', '#fef9c3']
 });
 
-// Предварительно выделенные пулы объектов
-const particlePool = Array.from({ length: MAX_PARTICLES }, () => ({
-    active: false, x: 0, y: 0, vx: 0, vy: 0,
-    size: 3, alpha: 1, life: 0, maxLife: 1,
+// Пресеты живой атмосферы для Цитадели и 6 Глав Кампании
+const AMBIENT_PRESETS = Object.freeze({
+    embers: { count: 42, colors: ['#f97316', '#fbbf24', '#ef4444'], vx: [-14, 18], vy: [-48, -18], size: [1.5, 3.2], sway: 22, shape: 'circle', alpha: 0.78 },
+   ash: { count: 48, colors: ['#9ca3af', '#d1d5db', '#f97316'], vx: [-24, 12], vy: new Array(14, 36), size: new Array(1.8, 3.6), sway: 28, shape: 'diamond', alpha: 0.65 },
+    souls: { count: 34, colors: ['#2dd4bf', '#38bdf8', '#a855f7'], vx: [-12, 12], vy: [-32, -10], size: [2.2, 4.4], sway: 32, shape: 'circle', alpha: 0.68 },
+     frost: { count: 55, colors: ['#e0f2fe', '#7dd3fc', '#bae6fd'], vx: [-34, -8], vy: new Array(22, 52), size: new Array(1.6, 3.8), sway: 30, shape: 'diamond', alpha: 0.8 },
+    spores: { count: 44, colors: ['#84cc16', '#4ade80', '#eab308'], vx: [-15, 15], vy: [-16, 14], size: [1.8, 3.5], sway: 26, shape: 'circle', alpha: 0.65 },
+    void: { count: 46, colors: ['#a855f7', '#ec4899', '#6366f1'], vx: [-22, 22], vy: [-38, 28], size: [1.6, 3.8], sway: 35, shape: 'diamond', alpha: 0.78 },
+    usurper: { count: 52, colors: ['#dc2626', '#f59e0b', '#9333ea'], vx: [-26, 26], vy: [-52, -16], size: [1.8, 4.0], sway: 30, shape: 'diamond', alpha: 0.82 },
+    dust: { count: 30, colors: ['#d6d3d1', '#a8a29e', '#fde68a'], vx: [-10, 10], vy: [-8, 12], size: [1.4, 2.8], sway: 16, shape: 'circle', alpha: 0.45 }
+});
+
+// Предварительно выделенные пулы объектов (0 аллокаций в кадре)
+const particlePool = Array.from({ length: MAX_PARTICLES }, (_, idx) => ({
+    active: false, isAmbient: idx >= MAX_COMBAT_PARTICLES,
+    x: 0, y: 0, vx: 0, vy: 0, phase: 0, sway: 0,
+    size: 3, alpha: 1, baseAlpha: 1, life: 0, maxLife: 1,
     color: '#ffffff', gravity: 0, drag: 0.96, shape: 'circle'
 }));
 
@@ -40,7 +55,7 @@ const wavePool = Array.from({ length: MAX_SHOCKWAVES }, () => ({
     alpha: 1, life: 0, maxLife: 0.45, color: '#f59e0b', lineWidth: 4
 }));
 
-// Состояние рендера VFX
+// Состояние рендера VFX и текущей атмосферы
 let canvas = null;
 let ctx = null;
 let viewWidth = 0;
@@ -48,9 +63,11 @@ let viewHeight = 0;
 let hasActiveVfx = false;
 let shakeTime = 0;
 let shakeIntensity = 0;
+let activeAmbientType = 'embers';
+let ambientEnabled = true;
+
 /**
- * Инициализирует Canvas-слой для визуальных эффектов
- * @param {string} canvasId - ID элемента canvas в DOM
+ * Инициализирует Canvas-слой для визуальных эффектов и атмосферы
  */
 export function initVFX(canvasId = 'vfx-canvas') {
     canvas = document.getElementById(canvasId);
@@ -59,10 +76,10 @@ export function initVFX(canvasId = 'vfx-canvas') {
     resizeVFX();
     window.addEventListener('resize', resizeVFX, { passive: true });
     bindGameEvents();
+    setAmbientEffect(activeAmbientType);
 }
-
 /**
- * Подстраивает разрешение холста под экран с ограничением DPR <= 2
+ * Подстраивает разрешение холста под контейнер с ограничением DPR <= 2
  */
 export function resizeVFX() {
     if (!canvas || !ctx) return;
@@ -80,9 +97,51 @@ export function resizeVFX() {
 }
 
 /**
+ * Перезапускает одну атмосферную частицу по границам экрана без аллокаций
+ */
+function respawnAmbientParticle(p, preset, randomY = false) {
+    const w = viewWidth || window.innerWidth || 1280;
+    const h = viewHeight || window.innerHeight || 720;
+    const avgVy = (preset.vy[0] + preset.vy[1]) * 0.5;
+
+    p.active = true;
+    p.x = Math.random() * w;
+    p.y = randomY ? Math.random() * h : (avgVy < 0 ? h + 10 : -10);
+    p.vx = preset.vx[0] + Math.random() * (preset.vx[1] - preset.vx[0]);
+    p.vy = preset.vy[0] + Math.random() * (preset.vy[1] - preset.vy[0]);
+    p.phase = Math.random() * Math.PI * 2;
+    p.sway = preset.sway;
+    p.size = preset.size[0] + Math.random() * (preset.size[1] - preset.size[0]);
+    p.baseAlpha = preset.alpha * (0.55 + Math.random() * 0.45);
+    p.alpha = p.baseAlpha;
+    p.life = 0;
+    p.maxLife = 4 + Math.random() * 5;
+    p.color = preset.colors[Math.floor(Math.random() * preset.colors.length)];
+    p.shape = preset.shape;
+}
+
+/**
+ * Переключает тип живой атмосферы для текущей локации или главы
+ */
+export function setAmbientEffect(type = 'embers', enabled = true) {
+    activeAmbientType = AMBIENT_PRESETS[type] ? type : 'embers';
+    ambientEnabled = Boolean(enabled);
+    const preset = AMBIENT_PRESETS[activeAmbientType];
+    const targetCount = ambientEnabled ? Math.min(preset.count, MAX_AMBIENT_PARTICLES) : 0;
+
+    for (let i = 0; i < MAX_AMBIENT_PARTICLES; i++) {
+        const p = particlePool[MAX_COMBAT_PARTICLES + i];
+        if (i < targetCount) {
+            respawnAmbientParticle(p, preset, true);
+            hasActiveVfx = true;
+        } else {
+            p.active = false;
+        }
+    }
+}
+
+/**
  * Запускает лёгкую тряску экрана при мощных ударах и ультимейтах
- * @param {number} intensity - амплитуда в пикселях
- * @param {number} duration - длительность в секундах
  */
 export function triggerScreenShake(intensity = 6, duration = 0.25) {
     shakeIntensity = Math.max(shakeIntensity, intensity);
@@ -91,10 +150,10 @@ export function triggerScreenShake(intensity = 6, duration = 0.25) {
 }
 
 /**
- * Выделяет одну частицу из пула без создания новых объектов
+ * Выделяет одну боевую частицу из первых 185 слотов пула
  */
 function acquireParticle(x, y, vx, vy, color, size, maxLife, gravity = 0, shape = 'circle') {
-    for (let i = 0; i < MAX_PARTICLES; i++) {
+    for (let i = 0; i < MAX_COMBAT_PARTICLES; i++) {
         const p = particlePool[i];
         if (!p.active) {
             p.active = true;
@@ -117,7 +176,7 @@ function acquireParticle(x, y, vx, vy, color, size, maxLife, gravity = 0, shape 
 }
 
 /**
- * Запускает расходящуюся руническую ударную волну из пула
+ * Запускает расходящуюся руническую ударную волну и всплеск искр
  */
 export function spawnShockwave(x, y, color = '#f59e0b', maxRadius = 110, lineWidth = 4) {
     for (let i = 0; i < MAX_SHOCKWAVES; i++) {
@@ -138,34 +197,17 @@ export function spawnShockwave(x, y, color = '#f59e0b', maxRadius = 110, lineWid
         }
     }
 }
-/**
- * Создаёт всплеск искр или осколков в заданной точке
- * @param {number} x - координата X на холсте
- * @param {number} y - координата Y на холсте
- * @param {string} theme - ключ палитры из VFX_PALETTE
- * @param {number} count - количество частиц
- * @param {number} speed - базовая скорость разлёта
- */
+
 export function spawnBurst(x, y, theme = 'merge', count = 18, speed = 150) {
     const colors = VFX_PALETTE[theme] || VFX_PALETTE.merge;
     const safeCount = Math.min(count, 48);
-
     for (let i = 0; i < safeCount; i++) {
         const angle = (Math.PI * 2 * i) / safeCount + (Math.random() - 0.5) * 0.4;
         const vel = speed * (0.45 + Math.random() * 0.75);
-        const vx = Math.cos(angle) * vel;
-        const vy = Math.sin(angle) * vel - 20;
-        const color = colors[i % colors.length];
-        const size = 2.2 + Math.random() * 3.2;
-        const life = 0.35 + Math.random() * 0.4;
-        const shape = i % 3 === 0 ? 'diamond' : 'circle';
-        acquireParticle(x, y, vx, vy, color, size, life, 140, shape);
+        acquireParticle(x, y, Math.cos(angle) * vel, Math.sin(angle) * vel - 20, colors[i % colors.length], 2.2 + Math.random() * 3.2, 0.35 + Math.random() * 0.4, 140, i % 3 === 0 ? 'diamond' : 'circle');
     }
 }
 
-/**
- * Показывает всплывающий текст (урон, крит, лечение, бонус)
- */
 export function spawnFloatingText(x, y, text, color = '#ffffff', isCrit = false) {
     for (let i = 0; i < MAX_TEXTS; i++) {
         const t = textPool[i];
@@ -186,105 +228,81 @@ export function spawnFloatingText(x, y, text, color = '#ffffff', isCrit = false)
         }
     }
 }
-
 /**
- * Возвращает центр клетки сетки 4x4 в координатах VFX-холста
+ * Возвращает центр клетки сетки 4x4 или целевого блока в координатах VFX-холста
  */
 function getCellScreenPos(row, col) {
-    if (!canvas) return { x: viewWidth * 0.35, y: viewHeight * 0.55 };
-    const board = document.getElementById('grid-board') || document.querySelector('.grid-cells');
-    if (!board) return { x: viewWidth * 0.35, y: viewHeight * 0.55 };
-
+    if (!canvas) return { x: viewWidth * 0.5, y: viewHeight * 0.5 };
+    const board = document.getElementById('grid-cells-bg') || document.getElementById('grid-wrapper');
+    if (!board) return { x: viewWidth * 0.5, y: viewHeight * 0.5 };
     const cRect = canvas.getBoundingClientRect();
     const bRect = board.getBoundingClientRect();
-    const cellW = bRect.width / 4;
-    const cellH = bRect.height / 4;
-
     return {
-        x: (bRect.left - cRect.left) + cellW * (col + 0.5),
-        y: (bRect.top - cRect.top) + cellH * (row + 0.5)
+        x: (bRect.left - cRect.left) + (bRect.width / 4) * (col + 0.5),
+        y: (bRect.top - cRect.top) + (bRect.height / 4) * (row + 0.5)
     };
 }
 
-/**
- * Возвращает центр вражеского отряда/босса или полководца для эффектов боя
- */
-function getTargetScreenPos(targetSelector) {
-    if (!canvas) return { x: viewWidth * 0.72, y: viewHeight * 0.38 };
-    const el = document.querySelector(targetSelector);
-    if (!el) return { x: viewWidth * 0.72, y: viewHeight * 0.38 };
-
+function getTargetScreenPos(selector) {
+    if (!canvas) return { x: viewWidth * 0.5, y: viewHeight * 0.4 };
+    const el = document.querySelector(selector);
+    if (!el) return { x: viewWidth * 0.5, y: viewHeight * 0.4 };
     const cRect = canvas.getBoundingClientRect();
     const eRect = el.getBoundingClientRect();
-    return {
-        x: (eRect.left - cRect.left) + eRect.width * 0.5,
-        y: (eRect.top - cRect.top) + eRect.height * 0.5
-    };
+    return { x: (eRect.left - cRect.left) + eRect.width * 0.5, y: (eRect.top - cRect.top) + eRect.height * 0.5 };
 }
 
 /**
- * Подписывается на игровые события для запуска визуальных эффектов
+ * Подписывается на игровые события и смену атмосферы арен
  */
 function bindGameEvents() {
-    // Слияние двух бойцов на сетке 4x4
+    GameEvents.on('vfx:ambientChanged', ({ type }) => setAmbientEffect(type, true));
+
     GameEvents.on('tile:merged', ({ row, col, rank }) => {
         const pos = getCellScreenPos(row, col);
         const isHigh = rank >= 64;
         spawnBurst(pos.x, pos.y, isHigh ? 'warcry' : 'merge', isHigh ? 24 : 14, isHigh ? 175 : 130);
-        if (rank >= 32) {
-            spawnShockwave(pos.x, pos.y, isHigh ? '#f97316' : '#fbbf24', isHigh ? 115 : 85, 3);
-        }
+        if (rank >= 32) spawnShockwave(pos.x, pos.y, isHigh ? '#f97316' : '#fbbf24', isHigh ? 115 : 85, 3);
     });
 
-    // Мульти-слияние: бафф Вдохновения
     GameEvents.on('grid:inspire', ({ row, col }) => {
         const pos = getCellScreenPos(row ?? 1.5, col ?? 1.5);
         spawnBurst(pos.x, pos.y, 'inspire', 22, 160);
         spawnFloatingText(pos.x, pos.y - 14, '+15% ATK', '#d946ef', false);
     });
 
-    // Боевой клич при создании элитного бойца (128+)
     GameEvents.on('grid:warcry', ({ row, col, damage }) => {
         const from = getCellScreenPos(row, col);
-        const to = getTargetScreenPos('#enemy-unit-card, .enemy-arena');
+        const to = getTargetScreenPos('#clash-enemies-squad, #enemy-name-badge');
         spawnShockwave(from.x, from.y, '#ef4444', 140, 4);
         spawnBurst(to.x, to.y, 'warcry', 28, 200);
         triggerScreenShake(7, 0.25);
-        if (damage > 0) {
-            spawnFloatingText(to.x, to.y - 20, `-${Math.round(damage)}`, '#f97316', true);
-        }
+        if (damage > 0) spawnFloatingText(to.x, to.y - 20, `-${Math.round(damage)}`, '#f97316', true);
     });
 
-    // Нанесение урона врагу во время фазы атаки
     GameEvents.on('battle:damage', ({ amount, isCrit, isOverkill }) => {
-        const pos = getTargetScreenPos('#enemy-unit-card, .enemy-arena');
-        const theme = isCrit ? 'crit' : 'hit';
+        const pos = getTargetScreenPos('#clash-enemies-squad, #enemy-name-badge');
         const color = isOverkill ? '#c084fc' : (isCrit ? '#f59e0b' : '#f8fafc');
-        spawnBurst(pos.x, pos.y, theme, isCrit ? 22 : 12, isCrit ? 190 : 125);
+        spawnBurst(pos.x, pos.y, isCrit ? 'crit' : 'hit', isCrit ? 22 : 12, isCrit ? 190 : 125);
         spawnFloatingText(pos.x, pos.y - 16, `-${Math.round(amount)}`, color, isCrit);
         if (isCrit) triggerScreenShake(5, 0.18);
     });
 
-    // Урон по Полководцу игрока
     GameEvents.on('battle:playerHit', ({ amount }) => {
-        const pos = getTargetScreenPos('#commander-panel, .commander-card');
+        const pos = getTargetScreenPos('.commander-portrait-box');
         spawnBurst(pos.x, pos.y, 'crit', 20, 160);
         spawnFloatingText(pos.x, pos.y - 12, `-${Math.round(amount)} HP`, '#ef4444', true);
         triggerScreenShake(8, 0.3);
     });
 
-    // Лечение или щит Полководца
     GameEvents.on('battle:heal', ({ amount, isShield }) => {
-        const pos = getTargetScreenPos('#commander-panel, .commander-card');
+        const pos = getTargetScreenPos('.commander-portrait-box');
         spawnBurst(pos.x, pos.y, isShield ? 'shield' : 'heal', 16, 130);
-        const prefix = isShield ? '+' : '+';
-        const suffix = isShield ? ' SHIELD' : ' HP';
-        spawnFloatingText(pos.x, pos.y - 14, `${prefix}${Math.round(amount)}${suffix}`, isShield ? '#60a5fa' : '#34d399', false);
+        spawnFloatingText(pos.x, pos.y - 14, `+${Math.round(amount)}${isShield ? ' SHIELD' : ' HP'}`, isShield ? '#60a5fa' : '#34d399', false);
     });
 
-    // Активация Ультимейта Полководца
     GameEvents.on('commander:ultimate', () => {
-        const pos = getTargetScreenPos('#enemy-unit-card, .enemy-arena');
+        const pos = getTargetScreenPos('#clash-enemies-squad, #enemy-name-badge');
         spawnShockwave(pos.x, pos.y, '#a855f7', 175, 5);
         spawnBurst(pos.x, pos.y, 'void', 36, 230);
         triggerScreenShake(10, 0.35);
@@ -292,104 +310,93 @@ function bindGameEvents() {
 }
 
 /**
- * Обновляет и отрисовывает все активные эффекты за один проход
- * Вызывается из главного цикла requestAnimationFrame
- * @param {number} rawDt - дельта времени в секундах
+ * Обновляет и отрисовывает атмосферу, ударные волны, частицы и урон за 1 проход
  */
 export function updateAndRenderVFX(rawDt) {
     if (!ctx || !canvas) return;
     const dt = Math.min(rawDt || 0.016, 0.1);
-
-    if (!hasActiveVfx && shakeTime <= 0) return;
+    if (!hasActiveVfx && !ambientEnabled && shakeTime <= 0) return;
 
     ctx.clearRect(0, 0, viewWidth, viewHeight);
     ctx.save();
 
-    // Применяем тряску холста, если активна
     if (shakeTime > 0) {
         shakeTime = Math.max(0, shakeTime - dt);
         const mag = shakeIntensity * (shakeTime / 0.3);
-        const ox = (Math.random() - 0.5) * 2 * mag;
-        const oy = (Math.random() - 0.5) * 2 * mag;
-        ctx.translate(ox, oy);
+        ctx.translate((Math.random() - 0.5) * 2 * mag, (Math.random() - 0.5) * 2 * mag);
         if (shakeTime === 0) shakeIntensity = 0;
     }
 
-    let stillActive = shakeTime > 0;
+    let stillActive = ambientEnabled || shakeTime > 0;
+    const preset = AMBIENT_PRESETS[activeAmbientType] || AMBIENT_PRESETS.embers;
 
-    // 1. Отрисовка ударных волн
     for (let i = 0; i < MAX_SHOCKWAVES; i++) {
         const w = wavePool[i];
         if (!w.active) continue;
         w.life += dt;
-        if (w.life >= w.maxLife) {
-            w.active = false;
-            continue;
-        }
+        if (w.life >= w.maxLife) { w.active = false; continue; }
         stillActive = true;
         const t = w.life / w.maxLife;
-        const curRadius = w.radius + (w.maxRadius - w.radius) * (1 - Math.pow(1 - t, 3));
         ctx.globalAlpha = (1 - t) * w.alpha;
         ctx.strokeStyle = w.color;
         ctx.lineWidth = Math.max(1, w.lineWidth * (1 - t));
         ctx.beginPath();
-        ctx.arc(w.x, w.y, curRadius, 0, Math.PI * 2);
+        ctx.arc(w.x, w.y, w.radius + (w.maxRadius - w.radius) * (1 - Math.pow(1 - t, 3)), 0, Math.PI * 2);
         ctx.stroke();
     }
 
-    // 2. Отрисовка частиц из пула
     for (let i = 0; i < MAX_PARTICLES; i++) {
         const p = particlePool[i];
         if (!p.active) continue;
         p.life += dt;
-        if (p.life >= p.maxLife) {
-            p.active = false;
-            continue;
+        if (p.isAmbient) {
+            p.phase += dt * 1.8;
+            p.x += (p.vx + Math.sin(p.phase) * p.sway) * dt;
+            p.y += p.vy * dt;
+            p.alpha = p.baseAlpha * (0.65 + 0.35 * Math.sin(p.phase * 1.5));
+            if (p.y < -20 || p.y > viewHeight + 20 || p.x < -30 || p.x > viewWidth + 30 || p.life >= p.maxLife) {
+                if (ambientEnabled) respawnAmbientParticle(p, preset, false);
+                else p.active = false;
+                continue;
+            }
+        } else {
+            if (p.life >= p.maxLife) { p.active = false; continue; }
+            p.vx *= p.drag;
+            p.vy = p.vy * p.drag + p.gravity * dt;
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.alpha = 1 - (p.life / p.maxLife);
         }
         stillActive = true;
-        p.vx *= p.drag;
-        p.vy = p.vy * p.drag + p.gravity * dt;
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-        p.alpha = 1 - (p.life / p.maxLife);
-
         ctx.globalAlpha = Math.max(0, p.alpha);
         ctx.fillStyle = p.color;
+        ctx.beginPath();
         if (p.shape === 'diamond') {
-            ctx.beginPath();
             ctx.moveTo(p.x, p.y - p.size);
             ctx.lineTo(p.x + p.size, p.y);
             ctx.lineTo(p.x, p.y + p.size);
             ctx.lineTo(p.x - p.size, p.y);
             ctx.closePath();
-            ctx.fill();
         } else {
-            ctx.beginPath();
             ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-            ctx.fill();
         }
+        ctx.fill();
     }
 
-    // 3. Отрисовка всплывающих цифр урона и баффов
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (let i = 0; i < MAX_TEXTS; i++) {
         const t = textPool[i];
         if (!t.active) continue;
         t.life += dt;
-        if (t.life >= t.maxLife) {
-            t.active = false;
-            continue;
-        }
+        if (t.life >= t.maxLife) { t.active = false; continue; }
         stillActive = true;
         t.y += t.vy * dt;
         t.vy *= 0.94;
-        const progress = t.life / t.maxLife;
-        t.alpha = progress < 0.7 ? 1 : 1 - (progress - 0.7) / 0.3;
-
-        const fontSize = Math.round((t.isCrit ? 22 : 16) * t.scale);
+        const prog = t.life / t.maxLife;
+        t.alpha = prog < 0.7 ? 1 : 1 - (prog - 0.7) / 0.3;
         ctx.globalAlpha = Math.max(0, t.alpha);
-        ctx.font = `800 ${fontSize}px Cinzel, Georgia, serif`;
+        ctx.font = `800 ${Math.round((t.isCrit ? 22 : 16) * t.scale)}px Cinzel, Georgia, serif`;
         ctx.lineWidth = 3;
         ctx.strokeStyle = 'rgba(10, 10, 14, 0.9)';
         ctx.strokeText(t.text, t.x, t.y);
@@ -402,14 +409,18 @@ export function updateAndRenderVFX(rawDt) {
 }
 
 /**
- * Мгновенно очищает все активные частицы и холст (при выходе из боя)
+ * Очищает боевые вспышки при смене экрана, сохраняя фоновую атмосферу сцен
  */
-export function clearVFX() {
-    for (let i = 0; i < MAX_PARTICLES; i++) particlePool[i].active = false;
+export function clearVFX(keepAmbient = false) {
+    for (let i = 0; i < MAX_COMBAT_PARTICLES; i++) particlePool[i].active = false;
+    if (!keepAmbient) {
+        ambientEnabled = false;
+        for (let i = MAX_COMBAT_PARTICLES; i < MAX_PARTICLES; i++) particlePool[i].active = false;
+    }
     for (let i = 0; i < MAX_TEXTS; i++) textPool[i].active = false;
     for (let i = 0; i < MAX_SHOCKWAVES; i++) wavePool[i].active = false;
     shakeTime = 0;
     shakeIntensity = 0;
-    hasActiveVfx = false;
+    hasActiveVfx = keepAmbient;
     if (ctx) ctx.clearRect(0, 0, viewWidth, viewHeight);
 }

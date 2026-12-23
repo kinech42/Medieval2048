@@ -539,7 +539,17 @@ html, body {
 }
 
 .rune-cell::after { content: "ᛟ"; font-size: 20px; color: rgba(168, 159, 181, 0.14); }
-.grid-tiles-layer, .vfx-canvas { position: absolute; inset: 0; pointer-events: none; }
+.grid-tiles-layer { position: absolute; inset: 0; pointer-events: none; }
+
+.vfx-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 45;
+}
+
 /* ==========================================================================
    2.5D-ФИГУРКИ, ДУГА ЯРОСТИ ПОЛКОВОДЦА, ТАКТИКА И АРЕНА АВТОБОЯ
    ========================================================================== */

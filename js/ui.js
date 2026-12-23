@@ -89,6 +89,7 @@ export function initUI() {
 }
 
 export function switchScreen(screenId) {
+  if (!DOM.screens[screenId]) screenId = 'citadel';
   DOM.activeScreen = screenId;
   const isBattle = screenId === 'battle';
   document.getElementById('top-hud')?.classList.toggle('is-hidden', isBattle);
@@ -340,7 +341,7 @@ function runClashSequence(isPanicAttack) {
   if (logEl) logEl.textContent = 'Отряд переходит в наступление!';
   overlay.classList.remove('is-hidden');
 
-  setTimeout(() => {
+   setTimeout(() => {
     GameEvents.emit('battle:triggerAttack', { isPanicAttack });
     overlay.classList.add('is-hidden');
   }, 650);

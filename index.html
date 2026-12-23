@@ -130,7 +130,6 @@
             <div id="grid-wrapper" class="grid-wrapper">
               <div id="grid-cells-bg" class="grid-cells-bg"></div>
               <div id="grid-tiles-layer" class="grid-tiles-layer"></div>
-              <canvas id="vfx-canvas" class="vfx-canvas"></canvas>
             </div>
           </div>
 
@@ -195,13 +194,17 @@
       </section>
     </main>
 
-    <!-- Нижняя навигационная панель мета-игры (4 вкладки) -->
-        <nav id="bottom-nav" class="bottom-nav is-hidden" aria-label="Навигация">
+      <!-- Нижняя навигационная панель мета-игры (4 вкладки) -->
+    <nav id="bottom-nav" class="bottom-nav is-hidden" aria-label="Навигация">
       <button class="nav-tab" data-tab="barracks" type="button">🛡️ <span data-i18n="nav.barracks">КАЗАРМЫ</span></button>
       <button class="nav-tab" data-tab="forge" type="button">⚒️ <span data-i18n="nav.forge">КУЗНИЦА</span></button>
       <button class="nav-tab is-active" data-tab="citadel" type="button">🏰 <span data-i18n="nav.citadel">ЦИТАДЕЛЬ</span></button>
       <button class="nav-tab" data-tab="shop" type="button">⚖️ <span data-i18n="nav.shop">МАГАЗИН</span></button>
     </nav>
+
+    <!-- Единый слой визуальных эффектов и живой атмосферы (поверх сцен и оверлея боя) -->
+    <canvas id="vfx-canvas" class="vfx-canvas"></canvas>
+
 
     <!-- Универсальное модальное окно (Постройки, Выбор главы, Задания, Разлом, Осада, Карточка юнита) -->
     <div id="modal-universal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true">

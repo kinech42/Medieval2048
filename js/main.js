@@ -270,17 +270,16 @@ function bindSystemEvents() {
     });
 
     // Аварийный таймер разблокировки ввода (2.5 сек) на случай сбоя анимаций
-    GameEvents.on('input:lock', ({ locked }) => {
-        if (inputUnlockTimer) {
-            clearTimeout(inputUnlockTimer);
-            inputUnlockTimer = null;
-        }
-        if (locked) {
-            inputUnlockTimer = setTimeout(() => {
-                GameEvents.emit('input:forceUnlock');
-            }, 2500);
+       // Управление циклом requestAnimationFrame при смене экранов (активен в Бою и Цитадели)
+    GameEvents.on('screen:changed', ({ screen }) => {
+        if (screen === 'battle' || screen === 'citadel') {
+            startRenderLoop();
+        } else {
+            stopRenderLoop();
+            clearVFX(false);
         }
     });
+
 
     // Синхронизация облачного сохранения при значимых изменениях
     GameEvents.on('save:synced', (snapshot) => {
@@ -342,3 +341,4 @@ if (document.readyState === 'loading') {
 } else {
     bootstrapGame();
 }
+
