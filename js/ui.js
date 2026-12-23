@@ -3,7 +3,7 @@
  */
 
 import {
-  GAME_CONFIG, RANKS, UNIT_CARDS, LEADERS, CITADEL_BUILDINGS, CHAPTERS,
+  BG_ASSETS, GAME_CONFIG, RANKS, UNIT_CARDS, LEADERS, CITADEL_BUILDINGS, CHAPTERS,
   DARK_SEALS, VOW_30_DAYS, SEASON_LEAGUES, ACHIEVEMENTS, SHOP_CHESTS,
   DAILY_QUESTS, getSlotUpgradeCost, getLordXpRequired
 } from './config.js';
@@ -18,7 +18,8 @@ const DOM = {
   screens: {},
   tilePool: new Map(),
   activeScreen: 'citadel',
-  activeChronicleTab: 'profile'
+  activeChronicleTab: 'profile',
+  currentAmbient: ''
 };
 
 const SCREEN_TITLES = {
@@ -49,6 +50,22 @@ function toggleModal(id, open) {
   if (m) m.classList.toggle('is-hidden', !open);
 }
 
+// Синхронизация фона арены по текущей главе и уведомление VFX об атмосфере
+export function updateSceneBackdrop() {
+  const st = getState();
+  const chapterId = st.campaign?.chapter || 1;
+  const arenaCfg = BG_ASSETS.arenas[chapterId] || BG_ASSETS.arenas[1];
+  if (arenaCfg?.src) {
+    document.documentElement.style.setProperty('--bg-arena-img', `url('${arenaCfg.src}')`);
+  }
+  const ambientType = DOM.activeScreen === 'battle'
+    ? (arenaCfg?.ambient || 'ash')
+    : (BG_ASSETS.citadel?.ambient || 'embers');
+  if (DOM.currentAmbient !== ambientType) {
+    DOM.currentAmbient = ambientType;
+    GameEvents.emit('vfx:ambientChanged', { type: ambientType, screen: DOM.activeScreen, chapter: chapterId });
+  }
+}
 export function applyStaticTranslations() {
   document.title = t('game.title');
   document.querySelectorAll('[data-i18n]').forEach((node) => {
@@ -86,8 +103,9 @@ export function switchScreen(screenId) {
   const titleEl = document.getElementById('hud-screen-title');
   if (titleEl && SCREEN_TITLES[screenId]) titleEl.textContent = SCREEN_TITLES[screenId];
 
+  updateSceneBackdrop();
   GameEvents.emit('screen:changed', { screen: screenId });
-    const st = getState();
+  const st = getState();
   if (st.ui) {
     st.ui.activeScreen = screenId;
     GameEvents.emit('state:saveNow');
@@ -95,8 +113,9 @@ export function switchScreen(screenId) {
 
   renderAll();
 }
+
 function subscribeEvents() {
-  const refresh = () => { renderTopHUD(); renderAll(); };
+  const refresh = () => { updateSceneBackdrop(); renderTopHUD(); renderAll(); };
   GameEvents.on('state:changed', refresh);
   GameEvents.on('resources:updated', renderTopHUD);
   GameEvents.on('buildings:updated', renderCitadelScreen);
@@ -107,7 +126,6 @@ function subscribeEvents() {
   GameEvents.on('battle:waveCleared', (data) => showWaveResultModal(true, data));
   GameEvents.on('battle:defeated', (data) => showWaveResultModal(false, data));
 }
-
 function bindEvents() {
   document.querySelectorAll('#bottom-nav [data-tab]').forEach((btn) => {
     btn.addEventListener('click', () => switchScreen(btn.dataset.tab));
@@ -194,6 +212,7 @@ export function renderCitadelScreen() {
   const siegeRec = document.getElementById('citadel-siege-record');
   if (siegeRec) siegeRec.textContent = `Рекорд: ${st.stats?.maxSiegeWave || 0} волн`;
 }
+
 const ROLE_GLYPHS = { infantry: '⚔️', ranged: '🏹', tank: '🛡️', siege: '☄️' };
 
 export function renderBattleHUD() {
@@ -295,6 +314,12 @@ function runClashSequence(isPanicAttack) {
   const enemy = st.battle?.enemy;
   if (!enemy || tiles.length === 0) return;
 
+  // Если враг уже повержен (0 HP), сразу открываем окно победы над волной
+  if (enemy.currentHp <= 0) {
+    showWaveResultModal(true, { wave: enemy.wave, gold: 50, shards: 0 });
+    return;
+  }
+
   const overlay = document.getElementById('clash-stage-overlay');
   const alliesBox = document.getElementById('clash-allies-squad');
   const enemiesBox = document.getElementById('clash-enemies-squad');
@@ -320,6 +345,8 @@ function runClashSequence(isPanicAttack) {
     overlay.classList.add('is-hidden');
   }, 650);
 }
+
+
 export function renderBarracksScreen() {
   const st = getState();
   const leadersRow = document.getElementById('leaders-strip');
@@ -370,7 +397,6 @@ export function renderForgeScreen() {
   if (!root) return;
   clear(root);
 
-  // Колонка 1: Закалка типов войск
   const col1 = el('div', 'forge-panel-box');
   col1.appendChild(el('h3', '', 'ЗАКАЛКА ТИПОВ ВОЙСК'));
   [
@@ -397,7 +423,6 @@ export function renderForgeScreen() {
     col1.appendChild(item);
   });
 
-  // Колонка 2: Руны сетки 4x4
   const col2 = el('div', 'forge-panel-box');
   col2.appendChild(el('h3', '', 'РУНЫ СЕТКИ 4×4'));
   col2.appendChild(el('p', 'stat-card', 'Угловая наковальня: +15% урона при слиянии в углах поля.'));
@@ -409,7 +434,6 @@ export function renderForgeScreen() {
   });
   col2.appendChild(reforgeBtn);
 
-  // Колонка 3: Переплавка осколков и Печати Полководца
   const col3 = el('div', 'forge-panel-box');
   col3.appendChild(el('h3', '', 'ПЕРЕПЛАВКА И ПЕЧАТИ'));
   const surplusUnit = UNIT_CARDS.find((u) => (st.army.unlockedCards[u.id]?.shards || 0) >= 50);
@@ -460,7 +484,6 @@ export function renderShopScreen() {
 
   root.append(el('h3', '', 'СУНДУКИ ПРИЗЫВА'), chestsRow, el('h3', '', 'ЕЖЕДНЕВНАЯ ЛАВКА'), dailyRow);
 }
-
 function openUniversalModal(title, renderFn) {
   const titleEl = document.getElementById('universal-modal-title');
   const bodyEl = document.getElementById('universal-modal-body');
@@ -484,7 +507,7 @@ function openBuildingModal(bld) {
     const upgBtn = el('button', 'btn btn--gold', isMax ? 'МАКС. УРОВЕНЬ' : `УЛУЧШИТЬ ДО УР. ${lvl + 1} (${fmt(cost)} 🪙)`);
     upgBtn.disabled = isMax || st.resources.gold < cost;
     upgBtn.addEventListener('click', () => { upgradeBuilding(bld.id); openBuildingModal(bld); });
-    right.append(el('p', '', `Следующее улучшение усиливает бонусы постройки.`), upgBtn);
+    right.append(el('p', '', 'Следующее улучшение усиливает бонусы постройки.'), upgBtn);
     if (bld.id === 'altar') {
       const pending = getAltarPendingShards();
       const cBtn = el('button', 'btn-gothic', `ЗАБРАТЬ (+${pending} 🔮)`);
@@ -501,13 +524,18 @@ function openChapterSelectModal() {
   openUniversalModal('ВЫБОР ГЛАВЫ И СЛОЖНОСТИ', (body) => {
     const st = getState();
     const row = el('div', 'shop-chests-row');
-    CHAPTERS.slice(0, 3).forEach((ch) => {
+    row.style.gridTemplateColumns = 'repeat(3, 1fr)';
+    CHAPTERS.forEach((ch) => {
       const unlocked = (st.buildings.keep || 1) >= ch.keepReq;
       const selected = st.campaign.chapter === ch.id;
       const card = el('div', `shop-card ${selected ? 'shop-card--featured' : ''}`);
       const btn = el('button', 'btn-gothic', unlocked ? (selected ? 'ВЫБРАНО' : 'ВЫБРАТЬ') : `🔒 Донжон Ур. ${ch.keepReq}`);
       btn.disabled = !unlocked;
-      btn.addEventListener('click', () => { mutateState((d) => { d.campaign.chapter = ch.id; d.campaign.wave = 1; }); openChapterSelectModal(); });
+      btn.addEventListener('click', () => {
+        mutateState((d) => { d.campaign.chapter = ch.id; d.campaign.wave = 1; });
+        updateSceneBackdrop();
+        openChapterSelectModal();
+      });
       card.append(el('h4', '', `ГЛАВА ${ch.id}: ${t(ch.nameKey)}`), el('p', '', `${ch.waves} волн`), btn);
       row.appendChild(card);
     });
@@ -583,26 +611,50 @@ function showWaveResultModal(victory, data = {}) {
   const titleEl = document.getElementById('wave-result-title');
   const bodyEl = document.getElementById('wave-result-body');
   if (!titleEl || !bodyEl) return;
-  titleEl.textContent = victory ? `ВОЛНА ${data.wave || 1} ПОВЕРЖЕНА!` : 'ПОРАЖЕНИЕ';
+
+  const st = getState();
+  const mode = st.battle?.mode || 'campaign';
+  const curWave = data.wave || st.battle?.enemy?.wave || 1;
+  const maxWaves = st.battle?.enemy?.maxWaves || 15;
+  const isFinalClear = Boolean(data.isChapterClear) || (mode !== 'endless' && curWave >= maxWaves);
+
+  titleEl.textContent = victory
+    ? (isFinalClear ? 'ПОБЕДА В ПОХОДЕ!' : `ВОЛНА ${curWave} ПОВЕРЖЕНА!`)
+    : 'ПОРАЖЕНИЕ';
   clear(bodyEl);
 
   if (victory) {
-    const nextBtn = el('button', 'btn btn--gold', 'ПРОДОЛЖИТЬ');
+    const lootText = el('p', 'stat-card', `Трофеи: +${fmt(data.gold || 50)} 🪙  +${fmt(data.shards || 0)} 🔮`);
+    const nextBtn = el('button', 'btn btn--gold', isFinalClear ? 'ВЕРНУТЬСЯ В ЦИТАДЕЛЬ' : 'ПРОДОЛЖИТЬ');
+    nextBtn.style.cssText = 'display:block;width:100%;margin-top:12px;';
     nextBtn.addEventListener('click', () => {
       toggleModal('modal-wave-result', false);
-      GameEvents.emit('battle:nextWave');
+      if (isFinalClear) {
+        finishBattleRun({ victory: true, goldLoot: data.gold || 0, shardsLoot: data.shards || 0 });
+        switchScreen('citadel');
+      } else {
+        GameEvents.emit('battle:nextWave');
+      }
     });
-    bodyEl.append(el('p', 'stat-card', `Трофеи: +${fmt(data.gold || 50)} 🪙  +${fmt(data.shards || 0)} 🔮`), nextBtn);
+    bodyEl.append(lootText, nextBtn);
   } else {
     finishBattleRun({ victory: false, goldLoot: data.gold || 0, shardsLoot: data.shards || 0 });
+    const descText = el('p', 'stat-card', 'Ваш отряд пал в бою. Сохранено 70% добытого золота.');
     const citBtn = el('button', 'btn-gothic', 'В ЦИТАДЕЛЬ');
+    citBtn.style.cssText = 'display:block;width:100%;margin-top:10px;';
     citBtn.addEventListener('click', () => { toggleModal('modal-wave-result', false); switchScreen('citadel'); });
+
     const retryBtn = el('button', 'btn btn--crimson', 'НАЧАТЬ ЗАНОВО');
-    retryBtn.addEventListener('click', () => { toggleModal('modal-wave-result', false); GameEvents.emit('battle:start', { mode: 'campaign' }); });
-    bodyEl.append(el('p', 'stat-card', 'Ваш отряд пал в бою. Сохранено 70% добытого золота.'), citBtn, retryBtn);
+    retryBtn.style.cssText = 'display:block;width:100%;margin-top:8px;';
+    retryBtn.addEventListener('click', () => {
+      toggleModal('modal-wave-result', false);
+      GameEvents.emit('battle:start', { mode });
+    });
+    bodyEl.append(descText, citBtn, retryBtn);
   }
   toggleModal('modal-wave-result', true);
 }
+
 
 export function openChronicle(tabId = 'profile') {
   toggleModal('modal-chronicle', true);
