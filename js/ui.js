@@ -29,6 +29,24 @@ const SCREEN_TITLES = {
   shop: 'МАГАЗИН — ЛАВКА ТЬМЫ'
 };
 
+// Запасные названия глав, если ключ локализации не найден
+const CHAPTER_FALLBACKS = {
+  1: 'ПЕПЕЛЬНЫЙ ВАЛ',
+  2: 'ПРОКЛЯТЫЕ КАТАКОМБЫ',
+  3: 'ЛЕДЯНОЙ БАСТИОН',
+  4: 'БАГРОВЫЕ ТОПИ',
+  5: 'РАЗЛОМ БЕЗДНЫ',
+  6: 'ТРОН УЗУРПАТОРА'
+};
+
+function getChapterTitle(ch) {
+  const translated = t(ch.nameKey);
+  if (!translated || translated === ch.nameKey) {
+    return CHAPTER_FALLBACKS[ch.id] || `ГЛАВА ${ch.id}`;
+  }
+  return translated.toUpperCase();
+}
+
 function fmt(num) {
   return Math.floor(Number(num) || 0).toLocaleString('ru-RU');
 }
@@ -111,7 +129,6 @@ export function switchScreen(screenId) {
     st.ui.activeScreen = screenId;
     GameEvents.emit('state:saveNow');
   }
-
   renderAll();
 }
 
@@ -127,6 +144,7 @@ function subscribeEvents() {
   GameEvents.on('battle:waveCleared', (data) => showWaveResultModal(true, data));
   GameEvents.on('battle:defeated', (data) => showWaveResultModal(false, data));
 }
+
 function bindEvents() {
   document.querySelectorAll('#bottom-nav [data-tab]').forEach((btn) => {
     btn.addEventListener('click', () => switchScreen(btn.dataset.tab));
@@ -168,7 +186,6 @@ export function renderAll() {
   else if (DOM.activeScreen === 'shop') renderShopScreen();
   else if (DOM.activeScreen === 'battle') { renderBattleHUD(); renderGridTiles(); }
 }
-
 export function renderTopHUD() {
   const { resources, profile } = getState();
   const reqXp = getLordXpRequired(profile.lordLevel);
@@ -194,8 +211,8 @@ export function renderCitadelScreen() {
       pin.append(el('span', 'citadel-pin__name', `${t(bld.nameKey).toUpperCase()} • Ур. ${lvl}`));
       if (bld.id === 'altar') {
         const pending = getAltarPendingShards();
-        const cBtn = el('button', 'btn btn--gold', `ЗАБРАТЬ +${pending}`);
-        cBtn.style.padding = '2px 8px';
+        const cBtn = el('button', 'btn btn--arcane', `ЗАБРАТЬ +${pending}`);
+        cBtn.style.cssText = 'padding:2px 10px;font-size:10px;';
         cBtn.disabled = pending <= 0;
         cBtn.addEventListener('click', (e) => { e.stopPropagation(); collectAltarShards(); });
         pin.appendChild(cBtn);
@@ -204,12 +221,41 @@ export function renderCitadelScreen() {
       pinsRoot.appendChild(pin);
     });
   }
+
   const ch = CHAPTERS.find((c) => c.id === st.campaign.chapter) || CHAPTERS[0];
   const seal = DARK_SEALS.find((s) => s.id === st.campaign.darkSeal) || DARK_SEALS[0];
+  const curWave = Math.min(ch.waves, st.campaign.wave || 1);
+  const pct = Math.round(((curWave - 1) / Math.max(1, ch.waves)) * 100);
+
   const chSum = document.getElementById('citadel-chapter-summary');
-  if (chSum) chSum.textContent = `ГЛАВА ${ch.id}: ${t(ch.nameKey).toUpperCase()}`;
+  if (chSum) {
+    clear(chSum);
+    chSum.style.cssText = 'flex:1;text-align:center;';
+    const title = el('div', '', `ГЛАВА ${ch.id}: ${getChapterTitle(ch)}`);
+    title.style.cssText = 'font-size:11px;font-weight:900;color:var(--accent-gold);';
+    const sub = el('div', '', `Финальный босс • Волна ${ch.waves}`);
+    sub.style.cssText = 'font-size:9.5px;color:var(--text-muted);margin-top:2px;';
+    const barWrap = el('div', 'lord-xp-bar');
+    barWrap.style.cssText = 'width:100%;height:6px;margin-top:4px;';
+    const barFill = el('div', 'lord-xp-fill');
+    barFill.style.width = `${pct}%`;
+    barWrap.appendChild(barFill);
+    chSum.append(title, sub, barWrap);
+  }
+
   const sealSum = document.getElementById('citadel-seal-summary');
-  if (sealSum) sealSum.textContent = `Печать Тьмы: ${t(seal.nameKey)}`;
+  if (sealSum) {
+    clear(sealSum);
+    const rewPct = Math.round(((seal.rewardMult || 1) - 1) * 100);
+    const hpPct = Math.round(((seal.hpMult || 1) - 1) * 100);
+    sealSum.style.cssText = 'padding:5px 8px;background:rgba(20,16,30,0.9);border:1px solid var(--border-iron);border-radius:5px;text-align:center;';
+    const sTitle = el('div', '', `🔥 ${t(seal.nameKey).toUpperCase()}`);
+    sTitle.style.cssText = 'font-size:10.5px;font-weight:900;color:var(--text-main);';
+    const sDesc = el('div', '', rewPct > 0 ? `+${rewPct}% наград • Враги: +${hpPct}% HP` : 'Стандартная сложность похода');
+    sDesc.style.cssText = 'font-size:9.5px;color:var(--accent-gold);margin-top:1px;';
+    sealSum.append(sTitle, sDesc);
+  }
+
   const siegeRec = document.getElementById('citadel-siege-record');
   if (siegeRec) siegeRec.textContent = `Рекорд: ${st.stats?.maxSiegeWave || 0} волн`;
 }
@@ -271,7 +317,6 @@ export function renderBattleHUD() {
   const scrEl = document.getElementById('count-scroll');
   if (scrEl) scrEl.textContent = `x${b?.surgeScrolls ?? 2}`;
 }
-
 export function renderGridTiles() {
   const layer = document.getElementById('grid-tiles-layer');
   if (!layer) return;
@@ -315,7 +360,6 @@ function runClashSequence(isPanicAttack) {
   const enemy = st.battle?.enemy;
   if (!enemy || tiles.length === 0) return;
 
-  // Если враг уже повержен (0 HP), сразу открываем окно победы над волной
   if (enemy.currentHp <= 0) {
     showWaveResultModal(true, { wave: enemy.wave, gold: 50, shards: 0 });
     return;
@@ -341,12 +385,11 @@ function runClashSequence(isPanicAttack) {
   if (logEl) logEl.textContent = 'Отряд переходит в наступление!';
   overlay.classList.remove('is-hidden');
 
-   setTimeout(() => {
+  setTimeout(() => {
     GameEvents.emit('battle:triggerAttack', { isPanicAttack });
     overlay.classList.add('is-hidden');
   }, 650);
 }
-
 
 export function renderBarracksScreen() {
   const st = getState();
@@ -399,19 +442,28 @@ export function renderForgeScreen() {
   clear(root);
 
   const col1 = el('div', 'forge-panel-box');
-  col1.appendChild(el('h3', '', 'ЗАКАЛКА ТИПОВ ВОЙСК'));
+  const h1 = el('div', 'forge-panel-box__header');
+  h1.append(el('h3', '', 'ЗАКАЛКА ТИПОВ ВОЙСК'), el('small', '', 'Глобальные бонусы к урону и защите'));
+  col1.appendChild(h1);
+
   [
-    { id: 'infantry', label: '⚔️ Лёгкая пехота', desc: 'Ранги 2, 8, 64, 512' },
-    { id: 'ranged', label: '🏹 Стрелки и маги', desc: 'Ранги 4, 32, 256' },
-    { id: 'tank', label: '🛡️ Тяжёлая броня', desc: 'Ранги 16, 128' },
-    { id: 'siege', label: '☄️ Осадные орудия', desc: 'Ранги 1024, 2048' }
+    { id: 'infantry', label: '⚔️ ЛЁГКАЯ ПЕХОТА', bonus: 'Урон', desc: 'Урон пехоты рангов 2–8' },
+    { id: 'ranged', label: '🏹 СТРЕЛКИ И МАГИ', bonus: 'Крит', desc: 'Крит рангов 16–64' },
+    { id: 'tank', label: '🛡️ ТЯЖЁЛАЯ БРОНЯ', bonus: 'Щит', desc: 'Защита рангов 32–128' },
+    { id: 'siege', label: '☄️ ОСАДНЫЕ ОРУДИЯ', bonus: 'Пробитие', desc: 'Пробитие брони рангов 256+' }
   ].forEach((tRow) => {
     const lvl = st.forge?.temper?.[tRow.id] || 1;
     const cost = 400 + lvl * 200;
-    const item = el('div', 'stat-card');
-    const btn = el('button', 'btn-gothic', `Ур. ${lvl} • Улучшить (${fmt(cost)})`);
-    btn.style.width = '100%';
-    btn.style.marginTop = '4px';
+    const item = el('div', 'forge-temper-item');
+    const info = el('div', '');
+    info.append(
+      el('div', 'roster-card__name', tRow.label),
+      el('div', 'stat-diff-green', `Ур. ${lvl} • +${lvl * 5}% ${tRow.bonus}`),
+      el('small', '', tRow.desc)
+    );
+    info.style.textAlign = 'left';
+    const btn = el('button', 'btn btn--gold', `УЛУЧШИТЬ (${fmt(cost)})`);
+    btn.style.fontSize = '10.5px';
     btn.disabled = st.resources.gold < cost;
     btn.addEventListener('click', () => {
       mutateState((d) => {
@@ -420,33 +472,47 @@ export function renderForgeScreen() {
         d.forge.temper[tRow.id] = lvl + 1;
       });
     });
-    item.append(el('div', '', `${tRow.label} (+${(lvl - 1) * 5}%)`), el('small', '', tRow.desc), btn);
+    item.append(info, btn);
     col1.appendChild(item);
   });
 
   const col2 = el('div', 'forge-panel-box');
-  col2.appendChild(el('h3', '', 'РУНЫ СЕТКИ 4×4'));
-  col2.appendChild(el('p', 'stat-card', 'Угловая наковальня: +15% урона при слиянии в углах поля.'));
-  col2.appendChild(el('p', 'stat-card', 'Рекруты ранга 4: повышенный шанс призыва бойца 4-го ранга.'));
-  const reforgeBtn = el('button', 'btn btn--gold', '🔥 ПЕРЕКОВАТЬ РУНЫ (10 Слитков)');
+  const h2 = el('div', 'forge-panel-box__header');
+  h2.append(el('h3', '', 'РУНЫ СЕТКИ 4×4'), el('small', '', 'Модификаторы тактического поля'));
+  const miniBoard = el('div', 'forge-rune-board-preview');
+  const runeGlyphs = ['ᛟ', 'ᚦ', 'ᚨ', 'ᚱ', 'ᚲ', 'ᚷ', 'ᚹ', 'ᚺ', 'ᚾ', 'ᛁ', 'ᛃ', 'ᛈ', 'ᛇ', 'ᛉ', 'ᛊ', 'ᛏ'];
+  runeGlyphs.forEach((g) => miniBoard.appendChild(el('div', 'forge-rune-mini-cell', g)));
+  const runeCards = el('div', 'stats-grid');
+  runeCards.append(
+    el('div', 'stat-card', '🔨 УГЛОВАЯ НАКОВАЛЬНЯ: +15% урон при слиянии в углах'),
+    el('div', 'stat-card', '🎖️ РЕКРУТЫ РАНГА 4: 25% шанс призыва бойца 4-го ранга'),
+    el('div', 'stat-card', '🔄 СВИТОК РОКИРОВКИ: +1 свиток рокировки на старте')
+  );
+  const reforgeBtn = el('button', 'btn btn--gold', '🔥 ПЕРЕКОВАТЬ РУНЫ • 10 🧱');
   reforgeBtn.disabled = (st.resources.ingots || 0) < 10;
   reforgeBtn.addEventListener('click', () => {
     mutateState((d) => { d.resources.ingots -= 10; d.resources.scrolls += 1; });
   });
-  col2.appendChild(reforgeBtn);
+  col2.append(h2, miniBoard, runeCards, reforgeBtn);
 
   const col3 = el('div', 'forge-panel-box');
-  col3.appendChild(el('h3', '', 'ПЕРЕПЛАВКА И ПЕЧАТИ'));
+  const h3 = el('div', 'forge-panel-box__header');
+  h3.append(el('h3', '', 'ПЕРЕПЛАВКА ОСКОЛКОВ'), el('small', '', 'Обмен лишних фрагментов и Печати'));
   const surplusUnit = UNIT_CARDS.find((u) => (st.army.unlockedCards[u.id]?.shards || 0) >= 50);
-  const meltBtn = el('button', 'btn-gothic', surplusUnit ? `Переплавить 50 → 5 🧱` : 'Нужно 50 лишних фрагментов');
+  const meltBox = el('div', 'forge-temper-item');
+  meltBox.append(el('span', '', '50 фрагментов → +5 🧱'));
+  const meltBtn = el('button', 'btn btn--gold', 'ПЕРЕПЛАВИТЬ');
   meltBtn.disabled = !surplusUnit;
   meltBtn.addEventListener('click', () => { if (surplusUnit) smeltFragments(surplusUnit.id); });
-  col3.append(
-    el('div', 'stat-card', 'Обмен лишних фрагментов: 50 → +5 Слитков Тьмы'),
-    meltBtn,
-    el('div', 'stat-card', 'Печать Жадности: +20% золота за Оверкилл'),
-    el('div', 'stat-card', 'Печать Быстрого Строя: +1 к стартовой Ярости')
+  meltBox.appendChild(meltBtn);
+
+  const sealsGrid = el('div', 'modal-split-2col');
+  sealsGrid.style.gridTemplateColumns = '1fr 1fr';
+  sealsGrid.append(
+    el('div', 'stat-card', '💰 ПЕЧАТЬ ЖАДНОСТИ: +20% золота за Оверкилл'),
+    el('div', 'stat-card', '⚡ ПЕЧАТЬ БЫСТРОГО СТРОЯ: Первое слияние не тратит ход')
   );
+  col3.append(h3, meltBox, el('h3', '', 'ПЕЧАТИ ПОЛКОВОДЦА'), sealsGrid);
 
   root.append(col1, col2, col3);
 }
@@ -458,33 +524,48 @@ export function renderShopScreen() {
   clear(root);
 
   const chestsRow = el('div', 'shop-chests-row');
+  const chestIcons = ['📦', '🧰', '🔮'];
   SHOP_CHESTS.forEach((chest, idx) => {
-    const card = el('div', `shop-card ${idx === 1 ? 'shop-card--featured' : ''}`);
+    const cls = idx === 1 ? 'shop-card shop-card--featured' : (idx === 2 ? 'shop-card shop-card--arcane' : 'shop-card');
+    const card = el('div', cls);
     const cur = chest.currency === 'gold' ? st.resources.gold : st.resources.darkShards;
-    const btn = el('button', 'btn btn--gold', `${fmt(chest.cost)} ${chest.currency === 'gold' ? '🪙' : '🔮'}`);
+    const btn = el('button', idx === 2 ? 'btn btn--arcane' : 'btn btn--gold', `${fmt(chest.cost)} ${chest.currency === 'gold' ? '🪙 Золота' : '🔮 Осколков'}`);
     btn.disabled = cur < chest.cost;
     btn.addEventListener('click', () => GameEvents.emit('shop:openChest', { chestId: chest.id }));
-    card.append(el('h3', '', t(chest.nameKey)), el('div', '', '🧰'), el('p', '', t(chest.descKey)), btn);
+
+    const icon = el('div', '', chestIcons[idx] || '🧰');
+    icon.style.fontSize = '42px';
+    card.append(el('h3', '', t(chest.nameKey).toUpperCase()), icon, el('p', '', t(chest.descKey)));
+    if (idx === 1) card.appendChild(el('div', 'shop-popular-ribbon', 'ПОПУЛЯРНО'));
+    card.appendChild(btn);
     chestsRow.appendChild(card);
   });
 
   const dailyRow = el('div', 'shop-daily-row');
   [
-    { title: 'БЕСПЛАТНЫЙ ДАР', desc: '100 Золота', costText: 'БЕСПЛАТНО', canBuy: true, buy: () => mutateState((d) => { d.resources.gold += 100; }) },
-    { title: 'СВИТКИ ТАКТИКИ ×2', desc: '2 Свитка натиска', costText: '200 🪙', canBuy: st.resources.gold >= 200, buy: () => mutateState((d) => { d.resources.gold -= 200; d.resources.scrolls += 2; }) },
-    { title: 'ОСКОЛКИ ТЬМЫ ×15', desc: '15 Осколков', costText: '350 🪙', canBuy: st.resources.gold >= 350, buy: () => mutateState((d) => { d.resources.gold -= 350; d.resources.darkShards += 15; }) },
-    { title: 'СЛИТКИ ТЬМЫ ×5', desc: '5 Слитков Тьмы', costText: '500 🪙', canBuy: st.resources.gold >= 500, buy: () => mutateState((d) => { d.resources.gold -= 500; d.resources.ingots += 5; }) }
+    { title: 'БЕСПЛАТНЫЙ ДАР', icon: '💰', desc: '100 Золота', costText: 'БЕСПЛАТНО', canBuy: true, buy: () => mutateState((d) => { d.resources.gold += 100; }) },
+    { title: 'СВИТКИ ТАКТИКИ ×2', icon: '📜', desc: '2 Свитка натиска', costText: '200 🪙 Золота', canBuy: st.resources.gold >= 200, buy: () => mutateState((d) => { d.resources.gold -= 200; d.resources.scrolls += 2; }) },
+    { title: 'ОСКОЛКИ ТЬМЫ ×15', icon: '🔮', desc: '15 Осколков', costText: '350 🪙 Золота', canBuy: st.resources.gold >= 350, buy: () => mutateState((d) => { d.resources.gold -= 350; d.resources.darkShards += 15; }) },
+    { title: 'СЛИТКИ ТЬМЫ ×10', icon: '🧱', desc: '10 Слитков Тьмы', costText: '800 🪙 Золота', canBuy: st.resources.gold >= 800, buy: () => mutateState((d) => { d.resources.gold -= 800; d.resources.ingots += 10; }) }
   ].forEach((slot) => {
     const card = el('div', 'shop-card');
-    const btn = el('button', 'btn-gothic', slot.costText);
+    const ic = el('div', '', slot.icon);
+    ic.style.fontSize = '30px';
+    const btn = el('button', slot.costText === 'БЕСПЛАТНО' ? 'btn btn--gold' : 'btn-gothic', slot.costText);
     btn.disabled = !slot.canBuy;
     btn.addEventListener('click', slot.buy);
-    card.append(el('h4', '', slot.title), el('p', '', slot.desc), btn);
+    card.append(el('h4', '', slot.title), ic, el('p', '', slot.desc), btn);
     dailyRow.appendChild(card);
   });
 
-  root.append(el('h3', '', 'СУНДУКИ ПРИЗЫВА'), chestsRow, el('h3', '', 'ЕЖЕДНЕВНАЯ ЛАВКА'), dailyRow);
+  root.append(
+    el('div', 'shop-section-divider', '❖ СУНДУКИ ПРИЗЫВА ❖'),
+    chestsRow,
+    el('div', 'shop-section-divider', '❖ ЕЖЕДНЕВНАЯ ЛАВКА ❖'),
+    dailyRow
+  );
 }
+
 function openUniversalModal(title, renderFn) {
   const titleEl = document.getElementById('universal-modal-title');
   const bodyEl = document.getElementById('universal-modal-body');
@@ -495,27 +576,56 @@ function openUniversalModal(title, renderFn) {
   toggleModal('modal-universal', true);
 }
 
+const BLD_META = {
+  keep: { icon: '🏰', sub: 'Главная цитадель • Тронный зал', bonus: (l) => `Стартовое HP Полководца: +${l * 150} → +${(l + 1) * 150} HP` },
+  altar: { icon: '🔮', sub: 'Постройка Цитадели • Святилище душ', bonus: (l) => `Накопление Осколков: ${l * 4}/6ч → ${(l + 1) * 4}/6ч` },
+  parade: { icon: '⚔️', sub: 'Постройка Цитадели • Воинский двор', bonus: (l) => `Шанс призыва Ранга 4: ${8 + l * 4}% → ${8 + (l + 1) * 4}%` },
+  archivist: { icon: '📜', sub: 'Постройка Цитадели • Зал знаний', bonus: (l) => `Бонус опыта Лорда: +${l * 5}% → +${(l + 1) * 5}%` }
+};
+
 function openBuildingModal(bld) {
   openUniversalModal(`${t(bld.nameKey).toUpperCase()}`, (body) => {
     const st = getState();
     const lvl = st.buildings[bld.id] || 1;
     const isMax = lvl >= bld.maxLevel;
     const cost = Math.round(bld.baseGoldCost * Math.pow(bld.costGrowth, lvl - 1));
+    const meta = BLD_META[bld.id] || BLD_META.keep;
+
     const grid = el('div', 'modal-split-2col');
-    const left = el('div', 'stat-card');
-    left.append(el('h3', '', `Уровень ${lvl} / ${bld.maxLevel}`), el('p', '', t(bld.descKey)));
-    const right = el('div', 'stat-card');
-    const upgBtn = el('button', 'btn btn--gold', isMax ? 'МАКС. УРОВЕНЬ' : `УЛУЧШИТЬ ДО УР. ${lvl + 1} (${fmt(cost)} 🪙)`);
-    upgBtn.disabled = isMax || st.resources.gold < cost;
-    upgBtn.addEventListener('click', () => { upgradeBuilding(bld.id); openBuildingModal(bld); });
-    right.append(el('p', '', 'Следующее улучшение усиливает бонусы постройки.'), upgBtn);
+    const left = el('div', 'building-art-card');
+    const bigIcon = el('div', '', meta.icon);
+    bigIcon.style.cssText = 'font-size:68px;margin:18px 0;filter:drop-shadow(0 6px 14px #000);';
+    left.append(
+      el('div', 'building-lvl-shield', `Ур. ${lvl}`),
+      bigIcon,
+      el('div', '', `${t(bld.nameKey).toUpperCase()}\n${meta.sub}`)
+    );
+
+    const right = el('div', '');
+    right.style.cssText = 'display:flex;flex-direction:column;justify-content:space-between;gap:8px;';
+    const statsBox = el('div', 'stat-card');
+    const bonusLine = el('div', 'stat-diff-green', meta.bonus(lvl));
+    statsBox.append(el('div', '', `Уровень постройки: ${lvl} / ${bld.maxLevel}`), bonusLine);
+
+    const scrollDesc = el('div', 'parchment-scroll-box', t(bld.descKey));
+    const costBox = el('div', 'stat-card', isMax ? 'Достигнут максимальный уровень' : `Стоимость улучшения: ${fmt(cost)} 🪙 Золота`);
+    costBox.style.textAlign = 'center';
+
+    const btnRow = el('div', '');
+    btnRow.style.cssText = 'display:flex;gap:8px;justify-content:center;';
     if (bld.id === 'altar') {
       const pending = getAltarPendingShards();
-      const cBtn = el('button', 'btn-gothic', `ЗАБРАТЬ (+${pending} 🔮)`);
+      const cBtn = el('button', 'btn btn--arcane', `ЗАБРАТЬ (+${pending} 🔮)`);
       cBtn.disabled = pending <= 0;
       cBtn.addEventListener('click', () => { collectAltarShards(); openBuildingModal(bld); });
-      right.appendChild(cBtn);
+      btnRow.appendChild(cBtn);
     }
+    const upgBtn = el('button', 'btn btn--gold', isMax ? 'МАКС. УРОВЕНЬ' : `⬆ УЛУЧШИТЬ ДО УР. ${lvl + 1} ⬆`);
+    upgBtn.disabled = isMax || st.resources.gold < cost;
+    upgBtn.addEventListener('click', () => { upgradeBuilding(bld.id); openBuildingModal(bld); });
+    btnRow.appendChild(upgBtn);
+
+    right.append(statsBox, scrollDesc, costBox, btnRow);
     grid.append(left, right);
     body.appendChild(grid);
   });
@@ -525,40 +635,61 @@ function openChapterSelectModal() {
   openUniversalModal('ВЫБОР ГЛАВЫ И СЛОЖНОСТИ', (body) => {
     const st = getState();
     const row = el('div', 'shop-chests-row');
-    row.style.gridTemplateColumns = 'repeat(3, 1fr)';
     CHAPTERS.forEach((ch) => {
       const unlocked = (st.buildings.keep || 1) >= ch.keepReq;
       const selected = st.campaign.chapter === ch.id;
       const card = el('div', `shop-card ${selected ? 'shop-card--featured' : ''}`);
-      const btn = el('button', 'btn-gothic', unlocked ? (selected ? 'ВЫБРАНО' : 'ВЫБРАТЬ') : `🔒 Донжон Ур. ${ch.keepReq}`);
+      const status = unlocked ? (selected ? '✔ ВЫБРАНО' : 'ДОСТУПНО') : '🔒 ЗАБЛОКИРОВАНО';
+      const btn = el('button', selected ? 'btn btn--gold' : 'btn-gothic', unlocked ? (selected ? 'ВЫБРАНО' : 'ВЫБРАТЬ') : `🔒 Донжон Ур. ${ch.keepReq}`);
       btn.disabled = !unlocked;
       btn.addEventListener('click', () => {
         mutateState((d) => { d.campaign.chapter = ch.id; d.campaign.wave = 1; });
         updateSceneBackdrop();
         openChapterSelectModal();
       });
-      card.append(el('h4', '', `ГЛАВА ${ch.id}: ${t(ch.nameKey)}`), el('p', '', `${ch.waves} волн`), btn);
+      card.append(
+        el('div', 'roster-card__stars', status),
+        el('h4', '', `ГЛАВА ${ch.id}: ${getChapterTitle(ch)}`),
+        el('p', '', `Волн: ${ch.waves} • Боссы каждые 5 волн`),
+        btn
+      );
       row.appendChild(card);
     });
+
     const sealsRow = el('div', 'shop-daily-row');
     DARK_SEALS.forEach((seal) => {
-      const btn = el('button', `btn-gothic ${st.campaign.darkSeal === seal.id ? 'is-active' : ''}`, t(seal.nameKey));
+      const active = st.campaign.darkSeal === seal.id;
+      const btn = el('button', `btn-gothic ${active ? 'btn--crimson' : ''}`, t(seal.nameKey));
       btn.addEventListener('click', () => { mutateState((d) => { d.campaign.darkSeal = seal.id; }); openChapterSelectModal(); });
       sealsRow.appendChild(btn);
     });
+
     const okBtn = el('button', 'btn btn--gold', 'ПОДТВЕРДИТЬ ВЫБОР');
     okBtn.addEventListener('click', () => toggleModal('modal-universal', false));
-    body.append(row, sealsRow, okBtn);
+    body.append(row, el('div', 'shop-section-divider', 'ПЕЧАТИ ТЬМЫ (МОДИФИКАТОР СЛОЖНОСТИ)'), sealsRow, okBtn);
   });
 }
-
 function openQuestsModal() {
   openUniversalModal('ЗАДАНИЯ ЛОРДА', (body) => {
+    const progressBar = el('div', 'stat-card');
+    progressBar.style.cssText = 'display:flex;justify-content:space-between;align-items:center;border-color:var(--border-gold);';
+    progressBar.append(
+      el('strong', '', 'Прогресс дня: 2 / 3 выполнено'),
+      el('span', 'roster-card__stars', '📦 1 задание  •  🧰 2 задания  •  👑 Сундук Лорда')
+    );
+    body.appendChild(progressBar);
+
     DAILY_QUESTS.forEach((q) => {
-      const row = el('div', 'stat-card');
+      const row = el('div', 'forge-temper-item');
+      const info = el('div', '');
+      info.append(el('div', 'roster-card__name', t(q.nameKey)), el('small', '', `Цель: ${q.target} • Награда: +${q.reward.gold || 100} 🪙`));
+      info.style.textAlign = 'left';
       const btn = el('button', 'btn btn--gold', 'ЗАБРАТЬ');
-      btn.addEventListener('click', () => mutateState((d) => { d.resources.gold += q.reward.gold || 100; }));
-      row.append(el('strong', '', `${t(q.nameKey)} (Цель: ${q.target}) `), btn);
+      btn.addEventListener('click', () => {
+        mutateState((d) => { d.resources.gold += q.reward.gold || 100; });
+        openQuestsModal();
+      });
+      row.append(info, btn);
       body.appendChild(row);
     });
   });
@@ -566,14 +697,50 @@ function openQuestsModal() {
 
 function openModeModal(mode) {
   const isSiege = mode === 'endless';
+  const st = getState();
   openUniversalModal(isSiege ? 'БЕСКОНЕЧНАЯ ОСАДА' : 'ПРОКЛЯТЫЙ РАЗЛОМ', (body) => {
-    const startBtn = el('button', 'btn btn--crimson', isSiege ? '⚔️ НАЧАТЬ ОСАДУ' : '🌀 ВОЙТИ В РАЗЛОМ');
+    const split = el('div', 'modal-split-2col');
+    split.style.gridTemplateColumns = '1fr 1fr';
+
+    const left = el('div', 'forge-panel-box');
+    const right = el('div', 'forge-panel-box');
+
+    if (isSiege) {
+      left.append(
+        el('h3', '', 'ПРАВИЛА И РЕКОРД ВЫЖИВАНИЯ'),
+        el('div', 'stat-card', `🏆 Ваш лучший рекорд: ${st.stats?.maxSiegeWave || 0} волн`),
+        el('div', 'stat-card', '🔥 БЕСКОНЕЧНЫЕ ВОЛНЫ: Враги усиливаются с каждой волной без ограничений'),
+        el('div', 'stat-card', '👹 БОСС КАЖДЫЕ 10 ВОЛН: Элитные владыки с разрушительными аурами')
+      );
+      right.append(
+        el('h3', '', 'РУБЕЖИ И ЗАЛ СЛАВЫ'),
+        el('div', 'stat-card', '✔ Волна 10: 500 Золота'),
+        el('div', 'stat-card', '✔ Волна 25: 15 Осколков'),
+        el('div', 'stat-card', '🎯 Волна 50: Сундук Ветерана (Цель)')
+      );
+    } else {
+      left.append(
+        el('h3', '', 'УСЛОВИЯ СЕГОДНЯШНЕГО ЗАБЕГА'),
+        el('div', 'stat-card', '🛡️ Полководец дня: Сэр Мордред'),
+        el('div', 'stat-card', '🩸 КРОВАВАЯ ЖАТВА: Враги наносят +25% урона, но удвоен набор Ярости'),
+        el('div', 'stat-card', '🪙 ЗОЛОТАЯ ЛИХОРАДКА: +50% золота за Оверкилл')
+      );
+      right.append(
+        el('h3', '', 'ТАБЛИЦА ЛИДЕРОВ И НАГРАДЫ'),
+        el('div', 'stat-card', '🥇 1. ТёмныйЛорд — 142,800 очков'),
+        el('div', 'stat-card', '🥈 2. Ворон_77 — 138,450 очков'),
+        el('div', 'stat-card', '🎁 Награда за участие: 1,000 🪙 + 30 🔮')
+      );
+    }
+
+    split.append(left, right);
+    const startBtn = el('button', isSiege ? 'btn btn--crimson' : 'btn btn--arcane', isSiege ? '⚔️ НАЧАТЬ ОСАДУ' : '🌀 ВОЙТИ В РАЗЛОМ');
     startBtn.addEventListener('click', () => {
       toggleModal('modal-universal', false);
       GameEvents.emit('battle:start', { mode });
       switchScreen('battle');
     });
-    body.append(el('p', 'stat-card', isSiege ? 'Бесконечные волны врагов. Боссы каждые 10 волн.' : 'Ежедневное испытание с особыми модификаторами забега.'), startBtn);
+    body.append(split, startBtn);
   });
 }
 
@@ -604,7 +771,7 @@ function openUnitDetailModal(unit, rMeta) {
       mutateState((d) => { d.army.equippedCards[unit.rank] = unit.id; }, 'army:updated');
       toggleModal('modal-universal', false);
     });
-    body.append(el('p', 'stat-card', `Базовый урон: ${rMeta.baseDmg} • ${t(unit.skillKey)}`), el('p', 'stat-card', t(unit.loreKey)), upgBtn, eqBtn);
+    body.append(el('p', 'stat-card', `Базовый урон: ${rMeta.baseDmg} • ${t(unit.skillKey)}`), el('div', 'parchment-scroll-box', t(unit.loreKey)), upgBtn, eqBtn);
   });
 }
 
@@ -655,7 +822,6 @@ function showWaveResultModal(victory, data = {}) {
   }
   toggleModal('modal-wave-result', true);
 }
-
 
 export function openChronicle(tabId = 'profile') {
   toggleModal('modal-chronicle', true);
