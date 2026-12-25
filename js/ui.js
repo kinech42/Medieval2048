@@ -22,6 +22,7 @@ const DOM = {
   currentAmbient: ''
 };
 
+
 const SCREEN_TITLES = {
   citadel: 'ЦИТАДЕЛЬ',
   barracks: 'КАЗАРМЫ — СОСТАВ АРМИИ',
@@ -29,7 +30,7 @@ const SCREEN_TITLES = {
   shop: 'МАГАЗИН — ЛАВКА ТЬМЫ'
 };
 
-// Запасные названия глав, если ключ локализации не найден
+// Запасные названия глав и врагов, если ключ локализации не найден
 const CHAPTER_FALLBACKS = {
   1: 'ПЕПЕЛЬНЫЙ ВАЛ',
   2: 'ПРОКЛЯТЫЕ КАТАКОМБЫ',
@@ -37,6 +38,15 @@ const CHAPTER_FALLBACKS = {
   4: 'БАГРОВЫЕ ТОПИ',
   5: 'РАЗЛОМ БЕЗДНЫ',
   6: 'ТРОН УЗУРПАТОРА'
+};
+
+const ENEMY_FALLBACKS = {
+  1: ['Пепельный страж', 'Гончая углей', 'Жрец пепла', 'Каратель вала', 'Командор Пепла'],
+  2: ['Скелет-стражник', 'Упырь катакомб', 'Тёмный аколит', 'Костяной голем', 'Жнец Душ'],
+  3: ['Ледяной воин', 'Морозный волк', 'Маг стужи', 'Ледяной великан', 'Владыка Инея'],
+  4: ['Болотный тварь', 'Чумной сектант', 'Ядовитый паук', 'Гниющий рыцарь', 'Чумной Патриарх'],
+  5: ['Порождение бездны', 'Тень разлома', 'Пожиратель маны', 'Демон хаоса', 'Пожиратель Искр'],
+  6: ['Гвардеец узурпатора', 'Тёмный паладин', 'Чернокнижник', 'Дракон тени', 'Узурпатор Тьмы']
 };
 
 function getChapterTitle(ch) {
@@ -47,6 +57,18 @@ function getChapterTitle(ch) {
   return translated.toUpperCase();
 }
 
+function getEnemyDisplayName(enemy) {
+  if (!enemy) return '';
+  const translated = t(enemy.nameKey);
+  if (translated && translated !== enemy.nameKey && !translated.endsWith('_name')) {
+    return translated;
+  }
+  const chId = enemy.chapter || getState().campaign?.chapter || 1;
+  const list = ENEMY_FALLBACKS[chId] || ENEMY_FALLBACKS[1];
+  if (enemy.isBoss) return list[4];
+  const idx = ((enemy.wave || 1) - 1) % 4;
+  return list[idx];
+}
 function fmt(num) {
   return Math.floor(Number(num) || 0).toLocaleString('ru-RU');
 }
@@ -68,6 +90,88 @@ function toggleModal(id, open) {
   if (m) m.classList.toggle('is-hidden', !open);
 }
 
+// Точные координаты 4 углов внутренней сетки на исходном арте battle_hall.jpg (16:9)
+const TABLE_CORNERS = [
+  { x: 0.303, y: 0.281 }, // Верхний левый угол
+  { x: 0.697, y: 0.281 }, // Верхний правый угол
+  { x: 0.795, y: 0.822 }, // Нижний правый угол
+  { x: 0.205, y: 0.822 }  // Нижний левый угол
+];
+
+// Расчёт проективной матрицы matrix3d с учётом масштабирования background-size: cover
+export function alignBattleGridToTable() {
+  const screen = document.getElementById('screen-battle');
+  const stage = document.querySelector('.battle-arena-stage');
+  const grid = document.getElementById('grid-wrapper');
+  if (!screen || !stage || !grid) return;
+
+  const sRect = screen.getBoundingClientRect();
+  const aRect = stage.getBoundingClientRect();
+  if (sRect.width <= 0 || sRect.height <= 0) return;
+
+  // Вычисляем реальную область отрисовки фонового изображения 16:9 при cover
+  const imgRatio = 16 / 9;
+  const boxRatio = sRect.width / sRect.height;
+  let drawW = sRect.width;
+  let drawH = sRect.height;
+  let offsetX = 0;
+  let offsetY = 0;
+
+  if (boxRatio > imgRatio) {
+    drawH = sRect.width / imgRatio;
+    offsetY = (sRect.height - drawH) / 2;
+  } else {
+    drawW = sRect.height * imgRatio;
+    offsetX = (sRect.width - drawW) / 2;
+  }
+
+  const W = grid.offsetWidth || 640;
+  const H = grid.offsetHeight || 480;
+  const stageShiftX = aRect.left - sRect.left;
+  const stageShiftY = aRect.top - sRect.top;
+
+  const pts = TABLE_CORNERS.map((c) => ({
+    x: offsetX + drawW * c.x - stageShiftX,
+    y: offsetY + drawH * c.y - stageShiftY
+  }));
+
+  const src = [[0, 0], [W, 0], [W, H], [0, H]];
+  const M = [];
+  for (let i = 0; i < 4; i += 1) {
+    const [x, y] = src[i];
+    const { x: X, y: Y } = pts[i];
+    M.push([x, y, 1, 0, 0, 0, -X * x, -X * y, X]);
+    M.push([0, 0, 0, x, y, 1, -Y * x, -Y * y, Y]);
+  }
+
+  for (let i = 0; i < 8; i += 1) {
+    let maxRow = i;
+    for (let k = i + 1; k < 8; k += 1) {
+      if (Math.abs(M[k][i]) > Math.abs(M[maxRow][i])) maxRow = k;
+    }
+    [M[i], M[maxRow]] = [M[maxRow], M[i]];
+    for (let k = i + 1; k < 8; k += 1) {
+      const f = M[k][i] / M[i][i];
+      for (let j = i; j <= 8; j += 1) M[k][j] -= f * M[i][j];
+    }
+  }
+
+  const h = new Array(8);
+  for (let i = 7; i >= 0; i -= 1) {
+    h[i] = M[i][8] / M[i][i];
+    for (let k = i - 1; k >= 0; k -= 1) M[k][8] -= M[k][i] * h[i];
+  }
+
+  const m = [
+    h[0], h[3], 0, h[6],
+    h[1], h[4], 0, h[7],
+    0, 0, 1, 0,
+    h[2], h[5], 0, 1
+  ].map((v) => Number(v.toFixed(6)));
+  grid.style.transform = `matrix3d(${m.join(', ')})`;
+}
+
+
 // Синхронизация фона арены по текущей главе и уведомление VFX об атмосфере
 export function updateSceneBackdrop() {
   const st = getState();
@@ -84,6 +188,7 @@ export function updateSceneBackdrop() {
     GameEvents.emit('vfx:ambientChanged', { type: ambientType, screen: DOM.activeScreen, chapter: chapterId });
   }
 }
+
 export function applyStaticTranslations() {
   document.title = t('game.title');
   document.querySelectorAll('[data-i18n]').forEach((node) => {
@@ -100,12 +205,12 @@ export function initUI() {
   if (bg && bg.children.length === 0) {
     for (let i = 0; i < 16; i += 1) bg.appendChild(el('div', 'rune-cell'));
   }
+  window.addEventListener('resize', alignBattleGridToTable);
   bindEvents();
   subscribeEvents();
   applyStaticTranslations();
   switchScreen(getState().ui?.activeScreen || 'citadel');
 }
-
 export function switchScreen(screenId) {
   if (!DOM.screens[screenId]) screenId = 'citadel';
   DOM.activeScreen = screenId;
@@ -130,6 +235,7 @@ export function switchScreen(screenId) {
     GameEvents.emit('state:saveNow');
   }
   renderAll();
+  if (isBattle) requestAnimationFrame(alignBattleGridToTable);
 }
 
 function subscribeEvents() {
@@ -186,6 +292,7 @@ export function renderAll() {
   else if (DOM.activeScreen === 'shop') renderShopScreen();
   else if (DOM.activeScreen === 'battle') { renderBattleHUD(); renderGridTiles(); }
 }
+
 export function renderTopHUD() {
   const { resources, profile } = getState();
   const reqXp = getLordXpRequired(profile.lordLevel);
@@ -291,7 +398,9 @@ export function renderBattleHUD() {
   const waveEl = document.getElementById('enemy-chapter-wave');
   if (waveEl) waveEl.textContent = `ВОЛНА ${enemy?.wave || 1}/${enemy?.maxWaves || 15}`;
   const enemyBadge = document.getElementById('enemy-name-badge');
-  if (enemyBadge && enemy) enemyBadge.textContent = `${t(enemy.nameKey)} (${fmt(enemy.currentHp)}/${fmt(enemy.maxHp)} HP)`;
+  if (enemyBadge && enemy) {
+    enemyBadge.textContent = `${getEnemyDisplayName(enemy)} (${fmt(enemy.currentHp)}/${fmt(enemy.maxHp)} HP)`;
+  }
 
   const bossText = document.getElementById('boss-countdown-text');
   if (bossText) {
@@ -317,6 +426,7 @@ export function renderBattleHUD() {
   const scrEl = document.getElementById('count-scroll');
   if (scrEl) scrEl.textContent = `x${b?.surgeScrolls ?? 2}`;
 }
+
 export function renderGridTiles() {
   const layer = document.getElementById('grid-tiles-layer');
   if (!layer) return;
@@ -380,7 +490,7 @@ function runClashSequence(isPanicAttack) {
     const unit = UNIT_CARDS.find((u) => u.rank === tile.rank);
     alliesBox.appendChild(el('div', 'clash-unit-token', `${ROLE_GLYPHS[unit?.role] || '⚔️'} Ранг ${tile.rank}`));
   });
-  enemiesBox.appendChild(el('div', 'clash-unit-token', `${enemy.isBoss ? '👹 БОСС' : '💀 ВРАГ'}: ${t(enemy.nameKey)} (${fmt(enemy.currentHp)} HP)`));
+  enemiesBox.appendChild(el('div', 'clash-unit-token', `${enemy.isBoss ? '👹 БОСС' : '💀 ВРАГ'}: ${getEnemyDisplayName(enemy)} (${fmt(enemy.currentHp)} HP)`));
 
   if (logEl) logEl.textContent = 'Отряд переходит в наступление!';
   overlay.classList.remove('is-hidden');
@@ -565,7 +675,6 @@ export function renderShopScreen() {
     dailyRow
   );
 }
-
 function openUniversalModal(title, renderFn) {
   const titleEl = document.getElementById('universal-modal-title');
   const bodyEl = document.getElementById('universal-modal-body');
