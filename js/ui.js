@@ -22,7 +22,6 @@ const DOM = {
   currentAmbient: ''
 };
 
-
 const SCREEN_TITLES = {
   citadel: 'ЦИТАДЕЛЬ',
   barracks: 'КАЗАРМЫ — СОСТАВ АРМИИ',
@@ -196,11 +195,11 @@ export function applyStaticTranslations() {
     if (key) node.textContent = t(key);
   });
 }
-
 export function initUI() {
   ['citadel', 'battle', 'barracks', 'forge', 'shop'].forEach((id) => {
     DOM.screens[id] = document.getElementById(`screen-${id}`);
   });
+
   const bg = document.getElementById('grid-cells-bg');
   if (bg && bg.children.length === 0) {
     for (let i = 0; i < 16; i += 1) bg.appendChild(el('div', 'rune-cell'));
@@ -315,11 +314,14 @@ export function renderCitadelScreen() {
     CITADEL_BUILDINGS.forEach((bld) => {
       const lvl = st.buildings[bld.id] || 1;
       const pin = el('div', `citadel-pin citadel-pin--${bld.id}`);
-      pin.append(el('span', 'citadel-pin__name', `${t(bld.nameKey).toUpperCase()} • Ур. ${lvl}`));
+      const label = el('span', 'citadel-pin__name', `${t(bld.nameKey).toUpperCase()} • `);
+      label.appendChild(el('span', 'citadel-pin__lvl', `Ур. ${lvl}`));
+      pin.appendChild(label);
+
       if (bld.id === 'altar') {
+        pin.appendChild(el('span', 'altar-floating-gem'));
         const pending = getAltarPendingShards();
-        const cBtn = el('button', 'btn btn--arcane', `ЗАБРАТЬ +${pending}`);
-        cBtn.style.cssText = 'padding:2px 10px;font-size:10px;';
+        const cBtn = el('button', 'btn btn--arcane altar-collect-btn', `ЗАБРАТЬ +${pending}`);
         cBtn.disabled = pending <= 0;
         cBtn.addEventListener('click', (e) => { e.stopPropagation(); collectAltarShards(); });
         pin.appendChild(cBtn);
@@ -329,6 +331,9 @@ export function renderCitadelScreen() {
     });
   }
 
+  const questBadge = document.getElementById('quests-ready-badge');
+  if (questBadge) questBadge.textContent = '[ 2 ]';
+
   const ch = CHAPTERS.find((c) => c.id === st.campaign.chapter) || CHAPTERS[0];
   const seal = DARK_SEALS.find((s) => s.id === st.campaign.darkSeal) || DARK_SEALS[0];
   const curWave = Math.min(ch.waves, st.campaign.wave || 1);
@@ -337,16 +342,14 @@ export function renderCitadelScreen() {
   const chSum = document.getElementById('citadel-chapter-summary');
   if (chSum) {
     clear(chSum);
-    chSum.style.cssText = 'flex:1;text-align:center;';
-    const title = el('div', '', `ГЛАВА ${ch.id}: ${getChapterTitle(ch)}`);
-    title.style.cssText = 'font-size:11px;font-weight:900;color:var(--accent-gold);';
-    const sub = el('div', '', `Финальный босс • Волна ${ch.waves}`);
-    sub.style.cssText = 'font-size:9.5px;color:var(--text-muted);margin-top:2px;';
-    const barWrap = el('div', 'lord-xp-bar');
-    barWrap.style.cssText = 'width:100%;height:6px;margin-top:4px;';
-    const barFill = el('div', 'lord-xp-fill');
+    chSum.className = 'chapter-summary-inner';
+    const title = el('div', 'chapter-summary__title', `ГЛАВА ${ch.id}: ${getChapterTitle(ch)}`);
+    const sub = el('div', 'chapter-summary__sub', `Финальный босс • Волна ${ch.waves}`);
+    const barWrap = el('div', 'chapter-progress-bar');
+    const barFill = el('div', 'chapter-progress-fill');
     barFill.style.width = `${pct}%`;
-    barWrap.appendChild(barFill);
+    const barTxt = el('span', 'chapter-progress-text', `${pct}%`);
+    barWrap.append(barFill, barTxt);
     chSum.append(title, sub, barWrap);
   }
 
@@ -355,17 +358,23 @@ export function renderCitadelScreen() {
     clear(sealSum);
     const rewPct = Math.round(((seal.rewardMult || 1) - 1) * 100);
     const hpPct = Math.round(((seal.hpMult || 1) - 1) * 100);
-    sealSum.style.cssText = 'padding:5px 8px;background:rgba(20,16,30,0.9);border:1px solid var(--border-iron);border-radius:5px;text-align:center;';
-    const sTitle = el('div', '', `🔥 ${t(seal.nameKey).toUpperCase()}`);
-    sTitle.style.cssText = 'font-size:10.5px;font-weight:900;color:var(--text-main);';
-    const sDesc = el('div', '', rewPct > 0 ? `+${rewPct}% наград • Враги: +${hpPct}% HP` : 'Стандартная сложность похода');
-    sDesc.style.cssText = 'font-size:9.5px;color:var(--accent-gold);margin-top:1px;';
-    sealSum.append(sTitle, sDesc);
+    const skullIco = el('span', 'seal-skull-badge');
+    const info = el('div', 'seal-info-col');
+    const sTitle = el('div', 'seal-info__title', t(seal.nameKey).toUpperCase());
+    const sDesc = el('div', 'seal-info__desc', rewPct > 0 ? `+${rewPct}% наград • Враги: +${hpPct}% HP` : 'Стандартная сложность похода');
+    info.append(sTitle, sDesc);
+    sealSum.append(skullIco, info);
   }
 
   const siegeRec = document.getElementById('citadel-siege-record');
   if (siegeRec) siegeRec.textContent = `Рекорд: ${st.stats?.maxSiegeWave || 0} волн`;
 }
+
+
+
+
+
+
 
 const ROLE_GLYPHS = { infantry: '⚔️', ranged: '🏹', tank: '🛡️', siege: '☄️' };
 
@@ -701,9 +710,9 @@ function openBuildingModal(bld) {
     const meta = BLD_META[bld.id] || BLD_META.keep;
 
     const grid = el('div', 'modal-split-2col');
-    const left = el('div', 'building-art-card');
+    const left = el('div', `building-art-card ${bld.id === 'altar' ? 'building-art-card--altar' : ''}`);
     const bigIcon = el('div', '', meta.icon);
-    bigIcon.style.cssText = 'font-size:68px;margin:18px 0;filter:drop-shadow(0 6px 14px #000);';
+    bigIcon.style.cssText = 'font-size:74px;margin:18px 0;filter:drop-shadow(0 8px 16px #000);';
     left.append(
       el('div', 'building-lvl-shield', `Ур. ${lvl}`),
       bigIcon,
@@ -749,7 +758,9 @@ function openChapterSelectModal() {
       const selected = st.campaign.chapter === ch.id;
       const card = el('div', `shop-card ${selected ? 'shop-card--featured' : ''}`);
       const status = unlocked ? (selected ? '✔ ВЫБРАНО' : 'ДОСТУПНО') : '🔒 ЗАБЛОКИРОВАНО';
-      const btn = el('button', selected ? 'btn btn--gold' : 'btn-gothic', unlocked ? (selected ? 'ВЫБРАНО' : 'ВЫБРАТЬ') : `🔒 Донжон Ур. ${ch.keepReq}`);
+      const emblem = el('div', '', unlocked ? '🏰' : '🔒');
+      emblem.style.cssText = 'font-size:42px;margin:4px 0;filter:drop-shadow(0 4px 8px #000);';
+      const btn = el('button', selected ? 'btn btn--gold' : 'btn-gothic', unlocked ? (selected ? 'ВЫБРАНО' : 'ВЫБРАТЬ') : `🔒 Требуется Донжон Ур. ${ch.keepReq}`);
       btn.disabled = !unlocked;
       btn.addEventListener('click', () => {
         mutateState((d) => { d.campaign.chapter = ch.id; d.campaign.wave = 1; });
@@ -759,6 +770,7 @@ function openChapterSelectModal() {
       card.append(
         el('div', 'roster-card__stars', status),
         el('h4', '', `ГЛАВА ${ch.id}: ${getChapterTitle(ch)}`),
+        emblem,
         el('p', '', `Волн: ${ch.waves} • Боссы каждые 5 волн`),
         btn
       );
@@ -778,15 +790,20 @@ function openChapterSelectModal() {
     body.append(row, el('div', 'shop-section-divider', 'ПЕЧАТИ ТЬМЫ (МОДИФИКАТОР СЛОЖНОСТИ)'), sealsRow, okBtn);
   });
 }
+
 function openQuestsModal() {
   openUniversalModal('ЗАДАНИЯ ЛОРДА', (body) => {
-    const progressBar = el('div', 'stat-card');
-    progressBar.style.cssText = 'display:flex;justify-content:space-between;align-items:center;border-color:var(--border-gold);';
-    progressBar.append(
+    const progressPanel = el('div', 'quest-progress-panel');
+    const topLine = el('div', '');
+    topLine.style.cssText = 'display:flex;justify-content:space-between;align-items:center;';
+    topLine.append(
       el('strong', '', 'Прогресс дня: 2 / 3 выполнено'),
       el('span', 'roster-card__stars', '📦 1 задание  •  🧰 2 задания  •  👑 Сундук Лорда')
     );
-    body.appendChild(progressBar);
+    const track = el('div', 'quest-track-bar');
+    track.appendChild(el('div', 'quest-track-fill'));
+    progressPanel.append(topLine, track);
+    body.appendChild(progressPanel);
 
     DAILY_QUESTS.forEach((q) => {
       const row = el('div', 'forge-temper-item');
@@ -803,6 +820,8 @@ function openQuestsModal() {
     });
   });
 }
+
+
 
 function openModeModal(mode) {
   const isSiege = mode === 'endless';
@@ -992,3 +1011,6 @@ function renderSettingsModal() {
   sel.addEventListener('change', () => { setLanguage(sel.value); applyStaticTranslations(); renderAll(); });
   body.append(el('label', '', t('settings.lang')), sel);
 }
+
+
+

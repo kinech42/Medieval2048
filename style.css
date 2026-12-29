@@ -1,5 +1,5 @@
 /* ==========================================================================
-   2048: ЦИТАДЕЛЬ ТЬМЫ — Готический 2.5D-интерфейс по референсам (style.css)
+   2048: ЦИТАДЕЛЬ ТЬМЫ — Базовая палитра :root, оболочка 16:9 и кнопки (style.css)
    ========================================================================== */
 
 :root {
@@ -8,37 +8,42 @@
   --bg-stone: #1a1624;
   --bg-stone-light: #282236;
   --bg-panel: rgba(16, 13, 23, 0.96);
-  --bg-parchment: #d9c59e;
-  --bg-parchment-dark: #b39b70;
+  --bg-parchment: #dec89c;
+  --bg-parchment-dark: #b59b6d;
 
   --bg-citadel-img: url('assets/bg/citadel.jpg');
   --bg-battle-hall-img: url('assets/bg/battle_hall.jpg');
   --bg-arena-img: url('assets/bg/arena_ch1.jpg');
 
-  --border-iron: #433d52;
-  --border-steel: #6a627d;
-  --border-bronze: #8e6935;
+  --border-iron: #464054;
+  --border-steel: #736b85;
+  --border-bronze: #946d36;
   --border-gold: #e5b24c;
-  --border-gold-bright: #fde68a;
+  --border-gold-bright: #fef08a;
   --border-crimson: #991b1b;
   --border-rune: #8b5cf6;
 
-  --accent-gold: #f5c45e;
+  --accent-gold: #cdb382;
+  --accent-gold-bright: #f5c45e;
+  --accent-bronze: #b58d4c;
   --accent-shard: #b565ff;
   --accent-crimson: #dc2626;
   --accent-emerald: #10b981;
   --accent-frost: #38bdf8;
 
-  --text-main: #f5efe2;
-  --text-muted: #a99fb8;
+  --text-main: #c8beae;
+  --text-bright: #f5efe2;
+  --text-muted: #877f8f;
   --text-dark: #1d1409;
+
+  --font-gothic: "Cinzel", "Cormorant SC", "Palatino Linotype", Georgia, serif;
+  --font-ui: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 
   --cell-gap: 9px;
   --radius-sm: 5px;
   --radius-md: 9px;
   --radius-lg: 13px;
-  --shadow-heavy: 0 14px 36px rgba(0, 0, 0, 0.9);
-  --bevel-inset: inset 0 1px 0 rgba(255, 232, 179, 0.25), inset 0 -2px 4px rgba(0, 0, 0, 0.75);
+  --shadow-heavy: 0 14px 36px rgba(0, 0, 0, 0.92);
 }
 
 *, *::before, *::after {
@@ -55,172 +60,461 @@ html, body {
   overflow: hidden;
   background: var(--bg-void);
   color: var(--text-main);
-  font-family: "Trebuchet MS", "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-ui);
   font-size: clamp(13px, 1.55vh, 17px);
   line-height: 1.25;
 }
 
 .is-hidden { display: none !important; }
 
-/* Заглушка при попытке играть в портретном режиме */
-.landscape-lock {
-  display: none;
-  position: fixed;
-  inset: 0;
-  z-index: 9999;
-  background: radial-gradient(circle, #221830 0%, #07060a 90%);
-  color: var(--accent-gold);
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  text-align: center;
-  padding: 24px;
-}
-
-.landscape-lock__icon { font-size: 52px; animation: rotatePhone 1.8s ease-in-out infinite; }
-.landscape-lock__title { font-size: 20px; font-weight: 800; letter-spacing: 0.5px; }
+/* Заглушка блокировки портретной ориентации */
+.landscape-lock { display: none; position: fixed; inset: 0; z-index: 9999; background: radial-gradient(circle, #221830 0%, #07060a 90%); color: var(--accent-gold); flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 24px; }
+.landscape-lock__icon { font-size: 52px; }
+.landscape-lock__title { font-family: var(--font-gothic); font-size: 20px; font-weight: 800; }
 .landscape-lock__desc { font-size: 14px; color: var(--text-muted); max-width: 320px; }
+@media (orientation: portrait) { .landscape-lock { display: flex; } .game-shell { display: none !important; } }
 
-@keyframes rotatePhone {
-  0%, 100% { transform: rotate(0deg); }
-  50% { transform: rotate(-90deg); }
-}
+/* Главный контейнер 16:9 и переключение экранов */
+.game-shell { position: relative; width: 100vw; height: 100vh; max-width: 177.78vh; margin: 0 auto; background: radial-gradient(circle at 50% 35%, #221a30 0%, #08060c 85%); border-left: 2px solid var(--border-iron); border-right: 2px solid var(--border-iron); display: flex; flex-direction: column; overflow: visible; }
+.screens-container { position: relative; flex: 1; width: 100%; height: calc(100vh - 74px); min-height: 0; overflow: hidden; display: flex; }
+.screen { display: none; width: 100%; height: 100%; overflow: hidden; }
+.screen.is-active { display: flex; flex-direction: column; width: 100%; height: 100%; }
 
-@media (orientation: portrait) {
-  .landscape-lock { display: flex; }
-  .game-shell { display: none !important; }
-}
+/* Базовые кнопки мета-игры */
+.btn, .btn-gothic { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 15px; background: linear-gradient(180deg, #3c344d 0%, #191524 100%); border: 1.5px solid var(--border-steel); border-bottom-color: var(--border-bronze); border-radius: var(--radius-sm); color: var(--text-bright); font-family: var(--font-gothic); font-size: 12px; font-weight: 700; text-shadow: 0 1px 2px #000; cursor: pointer; }
+.btn:hover:not(:disabled), .btn-gothic:hover:not(:disabled) { border-color: var(--accent-gold); transform: translateY(-1px); }
+.btn:disabled, .btn-gothic:disabled { opacity: 0.42; cursor: not-allowed; }
+.btn--crimson { background: linear-gradient(180deg, #b82121 0%, #630f0f 100%); border: 2px solid var(--border-gold); color: #fff6e5; }
+.btn--gold { background: linear-gradient(180deg, #eab044 0%, #8f580e 100%); border: 1.5px solid var(--border-gold-bright); color: var(--text-dark); }
+.btn--arcane { background: linear-gradient(180deg, #7e22ce 0%, #3b0764 100%); border: 1.5px solid #d8b4fe; color: #faf5ff; }
+
 /* ==========================================================================
-   ГЛАВНЫЙ КОНТЕЙНЕР 16:9 И КОВАНЫЙ ВЕРХНИЙ HUD
+   ВЕРХНЯЯ ПАНЕЛЬ МЕТА-ИГРЫ (#top-hud)
    ========================================================================== */
 
-.game-shell {
-  position: relative;
-  width: 100vw;
-  height: 100vh;
-  max-width: 177.78vh;
-  margin: 0 auto;
-  background: radial-gradient(circle at 50% 35%, #221a30 0%, #08060c 85%);
-  border-left: 2px solid var(--border-iron);
-  border-right: 2px solid var(--border-iron);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
 .top-hud {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  height: 48px;
-  padding: 0 12px;
-  background: linear-gradient(180deg, #2b2438 0%, #120f1a 100%);
-  border-bottom: 2px solid var(--border-bronze);
-  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.85), var(--bevel-inset);
+  height: 74px;
+  padding: 0 1.4%;
+  background: transparent url('assets/ui/citadel/hud_bar.png') center / 100% 100% no-repeat;
+  border: none;
   z-index: 30;
+  overflow: visible;
   flex-shrink: 0;
 }
 
-.hud-left-group, .hud-right-group { display: flex; align-items: center; gap: 8px; }
-
-.hud-profile-btn {
+/* Левый блок профиля Лорда (цельный ассет hud_avatar_frame.png со щитом и выемкой XP) */
+.hud-left-group {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 3px 12px 3px 5px;
-  background: linear-gradient(180deg, #322a42 0%, #15111f 100%);
-  border: 1.5px solid var(--border-gold);
-  border-radius: var(--radius-md);
-  color: var(--text-main);
-  box-shadow: var(--bevel-inset), 0 4px 10px rgba(0, 0, 0, 0.65);
+  width: 315px;
+  height: 74px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  overflow: visible;
+  z-index: 2;
+}
+
+.hud-profile-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 0 28px 6px 88px;
+  background: transparent url('assets/ui/citadel/hud_avatar_frame.png') left center / 100% 100% no-repeat;
+  border: none;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.92));
   cursor: pointer;
 }
 
 .crest-badge {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: radial-gradient(circle, #522936 0%, #1a1224 100%);
-  border: 2px solid var(--accent-gold);
+  display: none;
+}
+
+.hud-lord-meta {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  flex: 1;
+  min-width: 0;
+  z-index: 10;
+}
+
+.lord-name {
+  font-family: var(--font-gothic);
+  font-size: 14.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--accent-gold);
+  text-shadow: 0 2px 3px rgba(0, 0, 0, 0.9);
+  white-space: nowrap;
+}
+
+.lord-xp-label { display: none; }
+.lord-xp-row { display: flex; align-items: center; width: 100%; margin-top: 8px; padding-left: 14px; padding-right: 12px; }
+.lord-xp-bar { flex: 1; height: 8px; background: transparent; border: none; border-radius: 2px; overflow: hidden; }
+.lord-xp-fill { height: 100%; background: linear-gradient(90deg, #b45309 0%, #f59e0b 65%, #fde68a 100%); border-radius: 2px; }
+
+/* Центральный крылатый баннер названия экрана */
+.hud-center-banner {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translateX(-50%);
+  width: 295px;
+  height: 70px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 16px;
-  box-shadow: 0 0 10px rgba(245, 196, 94, 0.35);
-}
-
-.hud-lord-meta { display: flex; flex-direction: column; align-items: flex-start; }
-.lord-name { font-weight: 900; font-size: 12px; color: var(--accent-gold); text-shadow: 0 1px 2px #000; }
-.lord-xp-bar { width: 82px; height: 5px; background: #0b0912; border: 1px solid #3a3248; border-radius: 3px; overflow: hidden; margin-top: 2px; }
-.lord-xp-fill { height: 100%; width: 35%; background: linear-gradient(90deg, #b45309, #fbbf24); }
-
-.hud-center-banner {
-  position: relative;
-  padding: 6px 32px;
-  background: linear-gradient(180deg, #3c324d 0%, #181322 100%);
-  border: 2px solid var(--border-gold);
-  border-top: none;
-  border-radius: 0 0 16px 16px;
-  font-size: 16px;
-  font-weight: 900;
-  letter-spacing: 1.4px;
+  padding: 0 32px 6px 32px;
+  background: transparent url('assets/ui/citadel/hud_title_banner.png') center / 100% 100% no-repeat;
+  font-family: var(--font-gothic);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
   color: var(--accent-gold);
-  text-shadow: 0 2px 5px #000;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.8), var(--bevel-inset);
+  text-shadow: 0 2px 3px rgba(0, 0, 0, 0.85);
+  white-space: nowrap;
+  z-index: 3;
 }
+
+/* Правая группа ресурсов и кнопка настроек */
+.hud-right-group { position: relative; display: flex; align-items: center; justify-content: flex-end; gap: 8px; height: 80%; z-index: 2; }
 
 .res-pill {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
-  background: linear-gradient(180deg, #16131f 0%, #0b0910 100%);
-  border: 1.5px solid var(--border-bronze);
-  border-radius: var(--radius-sm);
-  font-weight: 900;
-  font-size: 12px;
-  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.85);
+  justify-content: flex-start;
+  min-width: 102px;
+  height: 40px;
+  padding: 0 14px 0 38px;
+  background-color: transparent;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--text-main);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
 }
 
-.icon-btn {
-  width: 34px;
-  height: 34px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(180deg, #342d45 0%, #161221 100%);
-  border: 1.5px solid var(--border-bronze);
-  border-radius: var(--radius-sm);
-  color: var(--text-main);
-  box-shadow: var(--bevel-inset);
+.res-pill[data-res="gold"] { background-image: url('assets/ui/citadel/hud_res_gold.png'); }
+.res-pill[data-res="shards"] { background-image: url('assets/ui/citadel/hud_res_shards.png'); }
+.res-pill[data-res="ingots"] { background-image: url('assets/ui/citadel/hud_res_ingots.png'); }
+#btn-sound-toggle { display: none; }
+
+#btn-open-settings {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: linear-gradient(180deg, #3c344d 0%, #1a1624 100%);
+  border: 2px solid #8a7352;
+  border-radius: 6px;
+  box-shadow: inset 0 1px 0 rgba(255, 232, 180, 0.25), 0 4px 10px rgba(0, 0, 0, 0.85);
+  color: transparent;
+  font-size: 0;
   cursor: pointer;
 }
 
-.screens-container { position: relative; flex: 1; min-height: 0; overflow: hidden; display: flex; }
-.screen { display: none; width: 100%; height: 100%; overflow: hidden; }
-.screen.is-active { display: flex; flex-direction: column; }
-
-/* Компактная нижняя панель вкладок по референсу */
-.bottom-nav {
+#btn-open-settings::after {
+  content: '';
   position: absolute;
+  inset: 5px;
+  background: transparent url('assets/ui/citadel/hud_settings_btn.png') center / contain no-repeat;
+}
+
+/* ==========================================================================
+   ЭКРАН ЦИТАДЕЛИ: ПАНОРАМА, ЛЕВЫЙ ДОК РЕЖИМОВ И ТАБЛИЧКИ ПОСТРОЕК
+   ========================================================================== */
+
+.screen--citadel { position: relative; background: #0d0a14; padding: 0; width: 100%; height: 100%; }
+
+.citadel-panorama {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(ellipse at 50% 45%, rgba(12, 10, 18, 0.04) 0%, rgba(7, 5, 11, 0.52) 100%), var(--bg-citadel-img) center / cover no-repeat;
+  overflow: hidden;
+}
+
+@keyframes altarFloat {
+  0%, 100% { transform: translateX(-50%) translateY(0); }
+  50% { transform: translateX(-50%) translateY(-5px); }
+}
+
+/* Левое меню режимов и Заданий Лорда */
+.citadel-left-dock {
+  position: absolute;
+  left: 1.4%;
+  top: 17%;
+  width: 290px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  z-index: 12;
+}
+
+.mode-banner-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 68px;
+  padding: 8px 16px 8px 74px;
+  background-color: #191523;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  border: 2px solid #7d6746;
+  border-radius: 6px;
+  box-shadow: inset 0 1px 0 rgba(255, 230, 175, 0.24), 0 8px 18px rgba(0, 0, 0, 0.88);
+  text-align: left;
+  cursor: pointer;
+  overflow: visible;
+}
+
+#btn-open-rift { background-image: url('assets/ui/citadel/btn_rift.png'); }
+#btn-open-siege { background-image: url('assets/ui/citadel/btn_siege.png'); }
+#btn-open-quests { background-image: url('assets/ui/citadel/btn_quests.png'); }
+
+.mode-banner-btn__title { display: block; font-size: 14.5px; font-weight: 600; color: var(--text-main); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); white-space: nowrap; }
+.mode-banner-btn__sub { display: block; margin-top: 3px; font-size: 11.5px; font-weight: 400; color: var(--text-muted); text-shadow: 0 1px 2px #000; white-space: nowrap; }
+
+.quest-badge-count {
+  position: absolute;
+  top: -8px;
+  right: -6px;
+  padding: 3px 8px;
+  background: linear-gradient(180deg, #b91c1c 0%, #5c0d0d 100%);
+  border: 1.5px solid var(--border-gold);
+  border-radius: 4px;
+  color: #fff3d6;
+  font-size: 12.5px;
+  font-weight: 800;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.95);
+  z-index: 4;
+}
+
+/* Таблички 4 построек Цитадели */
+#citadel-buildings-pins { overflow: visible; }
+
+.citadel-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: max-content;
+  min-width: 215px;
+  min-height: 50px;
+  padding: 11px 38px;
+  background: transparent url('assets/ui/citadel/panel_campaign.png') center / 100% 100% no-repeat;
+  border: none;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.95));
+  cursor: pointer;
+  z-index: 8;
+  overflow: visible;
+}
+
+.citadel-pin--parade,
+.citadel-pin--archivist {
+  min-width: 275px;
+  min-height: 54px;
+  padding: 12px 48px;
+}
+
+.citadel-pin--keep {
+  left: 55.5%;
+  top: 23.5%;
+  min-width: 245px;
+  min-height: 64px;
+  padding: 20px 44px 12px 44px;
+  background-image: url('assets/ui/citadel/pin_keep.png');
+}
+
+.citadel-pin--altar {
+  left: 36.8%;
+  top: 36.5%;
+  min-width: 270px;
+  min-height: 86px;
+  padding: 14px 46px 38px 46px;
+  background-image: url('assets/ui/citadel/pin_altar.png');
+}
+
+.citadel-pin--altar::before {
+  content: '';
+  position: absolute;
+  top: -74px;
   left: 50%;
   transform: translateX(-50%);
+  width: 68px;
+  height: 68px;
+  background: transparent url('assets/ui/citadel/altar_crystal.png') center / contain no-repeat;
+  filter: drop-shadow(0 0 18px rgba(192, 132, 252, 1)) brightness(1.18);
+  animation: altarFloat 2.6s ease-in-out infinite;
+  pointer-events: none;
+  z-index: 15;
+}
+
+.citadel-pin--parade { left: 26.8%; top: 56.5%; }
+.citadel-pin--archivist { left: 74.8%; top: 27.5%; }
+
+.citadel-pin__name { font-size: 15px; font-weight: 600; letter-spacing: 0.02em; color: var(--text-main); white-space: nowrap; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85); }
+.citadel-pin__lvl { font-size: 15px; font-weight: 700; color: var(--accent-bronze); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85); }
+
+.altar-collect-btn {
+  position: absolute;
+  bottom: 7px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 12px;
+  background: transparent;
+  border: none;
+  color: var(--accent-bronze);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-shadow: 0 2px 3px #000, 0 0 6px #000;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+
+/* ==========================================================================
+   БЛОК «ПОХОД В ТЕМНОТУ» И НИЖНЯЯ ПАНЕЛЬ НАВИГАЦИИ (#bottom-nav)
+   ========================================================================== */
+
+.citadel-campaign-box {
+  position: absolute;
+  right: 1.4%;
+  bottom: 1.6%;
+  width: 345px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  padding: 6px;
+  background: linear-gradient(180deg, rgba(36, 30, 48, 0.96) 0%, rgba(15, 12, 22, 0.98) 100%);
+  border: 2px solid #8a7048;
+  border-radius: 8px;
+  box-shadow: inset 0 1px 0 rgba(255, 232, 180, 0.25), 0 12px 28px rgba(0, 0, 0, 0.92);
+  z-index: 50;
+}
+
+.campaign-panel-card {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 410 / 268;
+  padding-bottom: 12px;
+  background: transparent url('assets/ui/citadel/quest_badge_frame.png') center / 100% 100% no-repeat;
+  display: flex;
+  flex-direction: column;
+}
+
+.campaign-box__header {
+  position: absolute;
+  top: 7.5%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 76%;
+  padding: 2px 10px;
+  background: rgba(18, 15, 24, 0.92);
+  border-radius: 4px;
+  text-align: center;
+  font-family: var(--font-gothic);
+  font-size: 14.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  color: var(--accent-gold);
+  text-shadow: 0 2px 3px rgba(0, 0, 0, 0.85);
+  white-space: nowrap;
+}
+
+.chapter-switcher {
+  position: absolute;
+  top: 22.5%;
+  left: 6%;
+  width: 88%;
+  height: 34%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.chapter-arrow-glyph { padding: 0 6px; font-size: 28px; font-weight: 900; line-height: 1; color: #dcd5c9; text-shadow: 0 2px 5px #000; }
+.chapter-summary-inner { flex: 1; text-align: center; min-width: 0; }
+.chapter-summary__title { font-size: 13px; font-weight: 600; color: var(--text-main); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chapter-summary__sub { font-size: 11px; font-weight: 400; color: var(--text-muted); margin-top: 1px; white-space: nowrap; }
+
+.chapter-progress-bar { position: relative; width: 90%; height: 10px; margin: 4px auto 0 auto; background: rgba(8, 6, 12, 0.9); border: 1px solid #755b3b; border-radius: 3px; overflow: hidden; }
+.chapter-progress-fill { height: 100%; background: linear-gradient(90deg, #b45309, #f97316); }
+.chapter-progress-text { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 800; color: #fff; text-shadow: 0 1px 2px #000; }
+
+.seal-banner-box { position: absolute; top: 61%; left: 6%; width: 88%; height: 29%; display: flex; align-items: center; padding-left: 25%; padding-right: 8px; }
+.seal-info-col { text-align: left; min-width: 0; }
+.seal-info__title { font-size: 13.5px; font-weight: 600; color: var(--text-main); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85); white-space: nowrap; }
+.seal-info__desc { font-size: 11px; font-weight: 400; color: var(--text-muted); margin-top: 1px; white-space: nowrap; }
+
+/* Кнопка В ПОХОД (заменить старый селектор .btn--campaign-go) */
+.btn--campaign-go {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 92%;
+  height: 56px;
+  margin-top: -6px;
+  padding: 0 18px 0 50px;
+  background: transparent url('assets/ui/citadel/btn_battle.png') center / 100% 100% no-repeat;
+  border: none;
+  box-shadow: none;
+  font-family: var(--font-gothic);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--accent-gold);
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.95);
+  z-index: 5;
+}
+
+/* Нижняя панель вкладок */
+.bottom-nav {
+  position: fixed;
   bottom: 0;
-  width: min(620px, 52%);
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  height: clamp(54px, 7.2vh, 66px);
-  background: linear-gradient(180deg, #272036 0%, #0d0a14 100%);
-  border: 2px solid var(--border-bronze);
-  border-bottom: none;
-  border-radius: 12px 12px 0 0;
-  box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.85), var(--bevel-inset);
-  z-index: 30;
+  left: 0;
+  right: 0;
+  width: 100%;
+  height: 90px;
+  padding: 6px 0 8px 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: transparent url('assets/ui/citadel/nav_bar.png') center bottom / 100% 100% no-repeat;
+  z-index: 40;
+  overflow: visible;
 }
 
 .nav-tab {
+  position: relative;
+  flex: 0 0 116px;
+  height: 76px;
+  padding: 4px 2px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -228,231 +522,37 @@ html, body {
   gap: 3px;
   background: transparent;
   border: none;
-  border-right: 1px solid var(--border-iron);
-  color: var(--text-muted);
-  font-size: 11px;
-  font-weight: 900;
-  letter-spacing: 0.5px;
+  color: #9e9589;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
+  text-shadow: 0 2px 3px #000;
   cursor: pointer;
-  transition: color 0.15s ease, background 0.15s ease;
 }
-
-.nav-tab:last-child { border-right: none; }
 
 .nav-tab.is-active {
-  color: var(--accent-gold);
-  background: linear-gradient(180deg, rgba(229, 178, 76, 0.28) 0%, rgba(18, 15, 25, 0.96) 100%);
-  box-shadow: inset 0 3px 0 var(--accent-gold), inset 0 0 18px rgba(229, 178, 76, 0.2);
-  text-shadow: 0 1px 3px #000;
-}
-/* ==========================================================================
-   ГОТИЧЕСКИЕ КНОПКИ И ПАНОРАМНЫЙ ЭКРАН «ЦИТАДЕЛЬ» (citadel.jpg)
-   ========================================================================== */
-
-.btn, .btn-gothic {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 7px 14px;
-  background: linear-gradient(180deg, #352e45 0%, #171322 100%);
-  border: 1.5px solid var(--border-bronze);
-  border-radius: var(--radius-sm);
-  color: var(--text-main);
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 900;
-  letter-spacing: 0.3px;
-  box-shadow: var(--bevel-inset), 0 4px 10px rgba(0, 0, 0, 0.6);
-  cursor: pointer;
-  transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  background: transparent url('assets/ui/citadel/tab_active_frame.png') center / 100% 100% no-repeat;
+  color: #d4b478;
+  font-weight: 700;
+  text-shadow: 0 2px 4px #000, 0 0 8px rgba(245, 196, 94, 0.55);
 }
 
-.btn:hover:not(:disabled), .btn-gothic:hover:not(:disabled) {
-  border-color: var(--accent-gold);
-  transform: translateY(-1px);
-  box-shadow: var(--bevel-inset), 0 6px 14px rgba(245, 196, 94, 0.28);
-}
+.ui-ico--nav { display: block; width: 46px; height: 46px; margin: 0 auto; background-position: center; background-size: contain; background-repeat: no-repeat; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.95)); flex-shrink: 0; }
+.ui-ico--barracks { background-image: url('assets/ui/citadel/ico_barracks.png'); }
+.ui-ico--forge { background-image: url('assets/ui/citadel/ico_forge.png'); }
+.ui-ico--citadel { background-image: url('assets/ui/citadel/ico_citadel.png'); }
+.ui-ico--shop { background-image: url('assets/ui/citadel/ico_shop.png'); }
 
-.btn:disabled, .btn-gothic:disabled { opacity: 0.42; cursor: not-allowed; }
-
-.btn--crimson {
-  background: linear-gradient(180deg, #c22121 0%, #6b1010 100%);
-  border: 2px solid var(--border-gold);
-  color: #fff6e5;
-  font-size: 15px;
-  letter-spacing: 0.8px;
-  text-shadow: 0 2px 3px #000;
-  box-shadow: inset 0 1px 0 rgba(255, 215, 140, 0.45), 0 0 20px rgba(194, 33, 33, 0.6);
-}
-
-.btn--gold {
-  background: linear-gradient(180deg, #ebb144 0%, #945d10 100%);
-  border: 1.5px solid var(--border-gold-bright);
-  color: var(--text-dark);
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
-  box-shadow: inset 0 1px 0 rgba(255, 250, 220, 0.65), 0 4px 12px rgba(235, 177, 68, 0.3);
-}
-
-.btn--arcane {
-  background: linear-gradient(180deg, #7e22ce 0%, #3b0764 100%);
-  border: 1.5px solid #d8b4fe;
-  color: #faf5ff;
-  text-shadow: 0 1px 3px #000;
-  box-shadow: inset 0 1px 0 rgba(233, 213, 255, 0.4), 0 0 16px rgba(168, 85, 247, 0.45);
-}
-
-/* Панорама Цитадели на весь экран и опущенные левые вкладки */
-.screen--citadel {
-  position: relative;
-  background: #0d0a14;
-  padding: 0;
-}
-
-.citadel-panorama {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  border: none;
-  border-radius: 0;
-  background-color: #14111d;
-  background-image:
-    radial-gradient(ellipse at 50% 45%, rgba(12, 10, 18, 0.06) 0%, rgba(7, 5, 11, 0.62) 100%),
-    var(--bg-citadel-img);
-  background-size: cover;
-  background-position: center center;
-  box-shadow: inset 0 0 42px rgba(0, 0, 0, 0.75);
-  overflow: hidden;
-}
-
-.citadel-left-dock {
-  position: absolute;
-  left: 1.6%;
-  top: 11%;
-  width: clamp(240px, 21%, 310px);
-  display: flex;
-  flex-direction: column;
-  gap: 1.4vh;
-  z-index: 10;
-}
-
-.mode-banner-btn {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 12px;
-  background: linear-gradient(90deg, rgba(19, 15, 28, 0.96) 0%, rgba(36, 29, 51, 0.88) 100%);
-  border: 1.5px solid var(--border-bronze);
-  border-left: 3px solid var(--accent-gold);
-  border-radius: var(--radius-sm);
-  color: var(--text-main);
-  text-align: left;
-  box-shadow: var(--bevel-inset), 0 6px 16px rgba(0, 0, 0, 0.75);
-  cursor: pointer;
-  backdrop-filter: blur(3px);
-  transition: transform 0.14s ease, border-color 0.15s ease;
-}
-
-.mode-banner-btn:hover { border-color: var(--accent-gold); transform: translateX(3px); }
-.mode-banner-btn__icon { font-size: 20px; flex-shrink: 0; filter: drop-shadow(0 2px 4px #000); }
-.mode-banner-btn__title { font-size: clamp(12px, 1.55vh, 15px); font-weight: 900; color: var(--accent-gold); display: block; letter-spacing: 0.3px; }
-.mode-banner-btn__sub { font-size: clamp(10px, 1.25vh, 12px); color: var(--text-muted); display: block; margin-top: 2px; }
-
-.quest-badge-count {
-  position: absolute;
-  top: -6px;
-  right: -6px;
-  padding: 2px 6px;
-  background: linear-gradient(180deg, #ef4444, #991b1b);
-  border: 1px solid #fecaca;
-  border-radius: 4px;
-  font-size: 10px;
-  font-weight: 900;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
-}
-
-/* Интерактивные пины 4 построек, выровненные по башням на citadel.jpg */
-.citadel-pin {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 6px 14px;
-  background: linear-gradient(180deg, rgba(28, 23, 38, 0.94) 0%, rgba(14, 11, 20, 0.96) 100%);
-  border: 1.5px solid var(--border-gold);
-  border-radius: var(--radius-sm);
-  color: var(--text-main);
-  cursor: pointer;
-  box-shadow: var(--bevel-inset), 0 8px 20px rgba(0, 0, 0, 0.9);
-  backdrop-filter: blur(2px);
-  z-index: 8;
-  transition: transform 0.15s ease, border-color 0.15s ease;
-}
-
-.citadel-pin:hover { transform: translate(-50%, -53%) scale(1.04); border-color: #fff; }
-.citadel-pin__name { font-size: clamp(11px, 1.45vh, 14px); font-weight: 900; color: var(--accent-gold); white-space: nowrap; text-shadow: 0 1px 3px #000; }
-.citadel-pin--keep { top: 17%; left: 57%; }
-.citadel-pin--altar { top: 33%; left: 34.5%; border-color: var(--accent-shard); box-shadow: 0 0 16px rgba(181, 101, 255, 0.4), 0 8px 20px rgba(0, 0, 0, 0.9); }
-.citadel-pin--parade { top: 60%; left: 23.5%; }
-.citadel-pin--archivist { top: 22%; left: 79.5%; }
-
-/* Правый нижний блок «Поход в Темноту» */
-.citadel-campaign-box {
-  position: absolute;
-  right: 1.6%;
-  bottom: 1.8%;
-  width: clamp(275px, 23%, 340px);
-  display: flex;
-  flex-direction: column;
-  gap: 1vh;
-  padding: 1.4vh 1.4vh;
-  background: linear-gradient(180deg, rgba(24, 19, 34, 0.96) 0%, rgba(12, 10, 18, 0.98) 100%);
-  border: 2px solid var(--border-bronze);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-heavy), var(--bevel-inset);
-  backdrop-filter: blur(3px);
-  z-index: 10;
-}
-
-.campaign-box__header {
-  text-align: center;
-  font-size: 11px;
-  font-weight: 900;
-  color: var(--accent-gold);
-  letter-spacing: 0.8px;
-  border-bottom: 1px solid var(--border-iron);
-  padding-bottom: 4px;
-}
-
-.chapter-switcher {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 7px 8px;
-  background: linear-gradient(180deg, #251f33 0%, #161221 100%);
-  border: 1.5px solid var(--border-bronze);
-  border-radius: var(--radius-sm);
-  font-size: 11px;
-  font-weight: 900;
-  cursor: pointer;
-}
 
 /* ==========================================================================
-   ЭКРАН БОЯ: ВЕРХНИЙ HUD И 2.5D-ДОСКА 4x4 НА КАМЕННОМ СТОЛЕ
+   БОЕВОЙ ЭКРАН (#screen-battle): ВЕРХНИЙ БАР, 2.5D-ДОСКА 4x4 И ЮНИТЫ
    ========================================================================== */
 
 .screen--battle {
   position: relative;
   background-color: #16121e;
-  background-image:
-    radial-gradient(ellipse at 50% 48%, rgba(255, 220, 160, 0.04) 0%, rgba(10, 8, 15, 0.32) 100%),
-    var(--bg-battle-hall-img);
+  background-image: radial-gradient(ellipse at 50% 48%, rgba(255, 220, 160, 0.04) 0%, rgba(10, 8, 15, 0.32) 100%), var(--bg-battle-hall-img);
   background-size: cover;
   background-position: center center;
   padding: 0;
@@ -463,305 +563,311 @@ html, body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  height: 46px;
+  height: 48px;
   padding: 0 12px;
-  background: linear-gradient(180deg, rgba(39, 33, 51, 0.96) 0%, rgba(18, 15, 26, 0.96) 100%);
-  border-bottom: 2px solid var(--border-bronze);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.8);
+  background: linear-gradient(180deg, rgba(44, 38, 56, 0.96) 0%, rgba(18, 15, 26, 0.98) 100%);
+  border-bottom: 2px solid var(--border-steel);
   z-index: 20;
   flex-shrink: 0;
 }
 
 .battle-hero-mini { display: flex; align-items: center; gap: 8px; min-width: 175px; }
-
-.battle-hero-mini__icon {
-  width: 34px;
-  height: 34px;
-  border: 2px solid var(--accent-gold);
-  border-radius: 6px;
-  background: #1d1829;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 18px;
-}
-
+.battle-hero-mini__icon { width: 34px; height: 34px; border: 2px solid var(--accent-gold); border-radius: 6px; background: #1d1829; display: flex; align-items: center; justify-content: center; font-size: 18px; }
 .battle-hero-mini__info { flex: 1; }
-.battle-hero-mini__name { font-size: 11px; font-weight: 900; color: var(--text-main); }
+.battle-hero-mini__name { font-family: var(--font-gothic); font-size: 11px; font-weight: 800; color: var(--text-bright); }
 
-.hp-bar-wrap {
-  position: relative;
-  width: 100%;
-  height: 13px;
-  background: #0b0910;
-  border: 1px solid #4a3f5c;
-  border-radius: 3px;
-  overflow: hidden;
-  margin-top: 2px;
-}
-
+.hp-bar-wrap { position: relative; width: 100%; height: 13px; background: #0b0910; border: 1px solid #4a3f5c; border-radius: 3px; overflow: hidden; margin-top: 2px; }
 .hp-bar-fill { height: 100%; transition: width 0.22s ease; }
+.hp-bar-fill.is-full-hp { width: 100%; }
 .hp-bar-fill--leader { background: linear-gradient(90deg, #991b1b 0%, #ef4444 100%); }
-.hp-bar-fill--enemy { background: linear-gradient(90deg, #7f1d1d 0%, #dc2626 100%); }
-.hp-bar-text {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 10px;
-  font-weight: 900;
-  text-shadow: 0 1px 2px #000;
-}
+.hp-bar-text { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 800; color: var(--text-bright); text-shadow: 0 1px 2px #000; }
 
-.battle-wave-shield {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 4px 14px;
-  background: linear-gradient(180deg, #332a42 0%, #191424 100%);
-  border: 2px solid var(--border-bronze);
-  border-radius: 6px 6px 14px 14px;
-  font-weight: 900;
-  font-size: 12px;
-}
+.battle-wave-shield { display: flex; align-items: center; gap: 10px; padding: 4px 16px; background: linear-gradient(180deg, #382f4a 0%, #191424 100%); border: 2px solid var(--border-steel); border-radius: 6px 6px 14px 14px; font-weight: 800; font-size: 12px; color: var(--text-bright); }
+.enemy-name-sub { color: var(--text-muted); font-size: 11px; font-weight: 600; }
+.boss-countdown-pill { display: flex; align-items: center; gap: 6px; padding: 4px 12px; background: rgba(127, 29, 29, 0.82); border: 1px solid #f87171; border-radius: var(--radius-sm); color: #fecaca; font-size: 11px; font-weight: 800; }
+.army-counter-pill { padding: 4px 10px; background: rgba(20, 17, 29, 0.92); border: 1px solid var(--border-bronze); border-radius: var(--radius-sm); font-size: 11px; font-weight: 700; color: var(--accent-gold); }
 
-.boss-countdown-pill {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 12px;
-  background: rgba(127, 29, 29, 0.78);
-  border: 1px solid #f87171;
-  border-radius: var(--radius-sm);
-  color: #fecaca;
-  font-size: 11px;
-  font-weight: 900;
-}
+.icon-btn { width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; background: linear-gradient(180deg, #3c344d 0%, #1a1624 100%); border: 1.5px solid var(--border-steel); border-radius: 6px; color: var(--text-bright); font-size: 16px; cursor: pointer; }
+.icon-btn:hover { border-color: var(--accent-gold); }
 
-.army-counter-pill {
-  padding: 4px 10px;
-  background: rgba(20, 17, 29, 0.92);
-  border: 1px solid var(--border-bronze);
-  border-radius: var(--radius-sm);
-  font-size: 11px;
-  font-weight: 800;
-  color: var(--accent-gold);
-}
-
-/* Точная перспектива 4×4-доски поверх каменного стола battle_hall.jpg */
-/* Точная перспектива 4×4-доски поверх каменного стола battle_hall.jpg */
-/* Точная перспектива 4×4-доски поверх каменного стола battle_hall.jpg */
-.battle-arena-stage {
-  position: relative;
-  flex: 1;
-  overflow: hidden;
-}
-
-.board-25d-frame {
-  position: absolute;
-  inset: 0;
-  padding: 0;
-  background: transparent;
-  border: none;
-  box-shadow: none;
-  transform-style: preserve-3d;
-}
-
-.grid-wrapper {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 640px;
-  height: 480px;
-  transform-origin: 0 0;
-  touch-action: none;
-}
-
-
-.grid-cells-bg {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  grid-template-rows: repeat(4, 1fr);
-  gap: var(--cell-gap);
-  width: 100%;
-  height: 100%;
-}
-
-.rune-cell {
-  position: relative;
-  background: rgba(18, 15, 26, 0.08);
-  border: 1px solid rgba(245, 196, 94, 0.34);
-  border-radius: 5px;
-  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.25);
-}
-
-.rune-cell::after { content: none; }
+/* Сцена боя и 2.5D-доска 4x4 */
+.battle-arena-stage { position: relative; flex: 1; overflow: hidden; }
+.board-25d-frame { position: absolute; inset: 0; transform-style: preserve-3d; }
+.grid-wrapper { position: absolute; left: 0; top: 0; width: 640px; height: 480px; transform-origin: 0 0; touch-action: none; }
+.grid-cells-bg { display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(4, 1fr); gap: var(--cell-gap); width: 100%; height: 100%; }
+.rune-cell { position: relative; background: rgba(18, 15, 26, 0.08); border: 1px solid rgba(245, 196, 94, 0.34); border-radius: 5px; }
 .grid-tiles-layer { position: absolute; inset: 0; pointer-events: none; transform-style: preserve-3d; }
-
 .vfx-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 45; }
 
-/* Вертикальные 2.5D-фигурки, стоящие на наклонном каменном столе */
-.unit-tile {
-  position: absolute;
-  width: calc((100% - 3 * var(--cell-gap)) / 4);
-  height: calc((100% - 3 * var(--cell-gap)) / 4);
+/* 2.5D-фигурки воинов на рунических пьедесталах */
+.unit-tile { position: absolute; width: calc((100% - 3 * var(--cell-gap)) / 4); height: calc((100% - 3 * var(--cell-gap)) / 4); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 4px; transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1); transform-style: preserve-3d; will-change: transform; }
+.unit-tile__pedestal { width: 72%; height: 76%; border-radius: 50% 50% 14px 14px; background: radial-gradient(circle at 50% 35%, #463c59 0%, #1a1524 88%); border: 2px solid #8a78a6; display: flex; align-items: center; justify-content: center; position: relative; transform: rotateX(-28deg) translateY(-10%); box-shadow: 0 8px 16px rgba(0, 0, 0, 0.85); }
+.unit-tile__glyph { font-size: 24px; filter: drop-shadow(0 3px 3px #000); }
+.unit-tile__rank { position: absolute; bottom: 1px; min-width: 26px; padding: 1px 7px; background: radial-gradient(circle, #382e1e 0%, #14100b 100%); border: 1.5px solid var(--accent-gold); border-radius: 10px; font-size: 11px; font-weight: 800; color: #fff3d1; text-align: center; }
+/* ==========================================================================
+   БОЕВОЙ ЭКРАН: ПОЛКОВОДЕЦ, ДУГА ЯРОСТИ, ТАКТИЧЕСКИЙ ДОК И СТОЛКНОВЕНИЕ
+   ========================================================================== */
+
+/* Левый нижний угол: портрет Полководца, шкала Ярости и кнопка Ультимейта */
+.battle-commander-corner { position: absolute; left: 14px; bottom: 12px; display: flex; align-items: flex-end; gap: 14px; z-index: 25; }
+
+.commander-portrait-box {
+  position: relative;
+  width: 148px;
+  padding: 10px 10px 8px 10px;
+  background: linear-gradient(180deg, rgba(38, 31, 52, 0.96) 0%, rgba(15, 12, 22, 0.98) 100%);
+  border: 2px solid var(--border-gold);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-heavy);
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: flex-end;
-  padding-bottom: 4px;
-  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
-  transform-style: preserve-3d;
-  will-change: transform;
+  gap: 5px;
 }
 
-.unit-tile__pedestal {
-  width: 72%;
-  height: 76%;
-  border-radius: 50% 50% 14px 14px;
-  background: radial-gradient(circle at 50% 35%, #463c59 0%, #1a1524 88%);
-  border: 2px solid #8a78a6;
-  box-shadow: 0 8px 14px rgba(0, 0, 0, 0.9);
+.commander-silhouette {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #4a3b63 0%, #161221 90%);
+  border: 2px solid var(--border-steel);
   display: flex;
   align-items: center;
   justify-content: center;
-  position: relative;
-  transform: rotateX(-28deg) translateY(-10%);
+  font-size: 28px;
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.9);
 }
 
-.unit-tile[data-rank="128"] .unit-tile__pedestal,
-.unit-tile[data-rank="256"] .unit-tile__pedestal { border-color: var(--accent-gold); box-shadow: 0 0 16px rgba(243, 193, 92, 0.65); }
-.unit-tile[data-rank="512"] .unit-tile__pedestal,
-.unit-tile[data-rank="1024"] .unit-tile__pedestal,
-.unit-tile[data-rank="2048"] .unit-tile__pedestal { border-color: var(--accent-shard); box-shadow: 0 0 18px rgba(168, 85, 247, 0.75); }
-.unit-tile__glyph { font-size: 24px; filter: drop-shadow(0 3px 3px #000); }
-.unit-tile__sprite { width: 92%; height: 92%; object-fit: contain; transform: translateY(-4px); }
-
-.unit-tile__rank {
-  position: absolute;
-  bottom: 1px;
-  min-width: 26px;
-  padding: 1px 7px;
-  background: radial-gradient(circle, #382e1e 0%, #14100b 100%);
-  border: 1.5px solid var(--accent-gold);
-  border-radius: 10px;
-  font-size: 11px;
-  font-weight: 900;
-  color: #fff3d1;
+.commander-nameplate {
+  width: 100%;
   text-align: center;
-  box-shadow: 0 2px 4px #000;
+  font-family: var(--font-gothic);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--accent-gold);
+  text-shadow: 0 1px 2px #000;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.unit-tile.is-selected .unit-tile__pedestal { border-color: var(--accent-frost); box-shadow: 0 0 14px var(--accent-frost); }
+/* Дуговая SVG-шкала Ярости справа от рамки Полководца */
+.rage-arc-svg { position: absolute; right: -24px; top: 4px; width: 44px; height: 116px; pointer-events: none; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.9)); }
+.rage-arc-track { fill: none; stroke: #2c2438; stroke-width: 7; stroke-linecap: round; }
+.rage-arc-fill { fill: none; stroke: #f97316; stroke-width: 7; stroke-linecap: round; transition: stroke-dashoffset 0.25s ease; }
 
-/* Левый нижний блок Полководца со шкалой ярости и ультимейтом по референсу */
-.battle-commander-corner { position: absolute; left: 12px; bottom: 10px; display: flex; align-items: flex-end; gap: 14px; z-index: 25; }
-.commander-portrait-box { position: relative; width: 146px; background: linear-gradient(180deg, rgba(39, 32, 51, 0.96) 0%, rgba(18, 14, 26, 0.98) 100%); border: 2px solid var(--border-bronze); border-radius: 10px 10px 6px 6px; padding: 7px 8px; box-shadow: var(--shadow-heavy), var(--bevel-inset); }
-.commander-silhouette { height: 82px; display: flex; align-items: center; justify-content: center; font-size: 48px; background: radial-gradient(circle, rgba(185, 28, 28, 0.28) 0%, transparent 75%); border-radius: 6px; }
-.commander-nameplate { text-align: center; font-size: 9.5px; font-weight: 900; color: var(--accent-gold); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rage-arc-svg { position: absolute; right: -22px; top: -6px; width: 42px; height: 120px; pointer-events: none; }
-.ult-orb-btn { width: 62px; height: 62px; border-radius: 50%; background: radial-gradient(circle, #9a3412 0%, #270e07 85%); border: 2px solid #f97316; color: #ffedd5; font-size: 10px; font-weight: 900; line-height: 1.1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; cursor: pointer; box-shadow: 0 0 18px rgba(249, 115, 22, 0.5), var(--shadow-heavy); }
-.ult-orb-btn:disabled { opacity: 0.48; box-shadow: var(--shadow-heavy); cursor: not-allowed; }
+/* Сферическая кнопка Ультимейта «Клич Тьмы» */
+.ult-orb-btn {
+  position: relative;
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 30%, #581c87 0%, #1e1035 85%);
+  border: 2.5px solid var(--border-gold);
+  box-shadow: 0 0 18px rgba(181, 101, 255, 0.45), var(--shadow-heavy);
+  color: var(--text-bright);
+  font-family: var(--font-gothic);
+  font-size: 9.5px;
+  font-weight: 800;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  text-align: center;
+  text-shadow: 0 1px 2px #000;
+  cursor: pointer;
+}
 
-/* Правая нижняя тактическая панель боя */
-.battle-bottom-dock { position: absolute; right: 12px; bottom: 10px; display: flex; align-items: center; gap: 9px; padding: 7px 12px; background: linear-gradient(180deg, rgba(30, 24, 41, 0.96) 0%, rgba(13, 11, 18, 0.98) 100%); border: 2px solid var(--border-bronze); border-radius: var(--radius-md); box-shadow: var(--shadow-heavy), var(--bevel-inset); z-index: 25; }
+.ult-orb-btn:not(:disabled) { border-color: var(--border-gold-bright); box-shadow: 0 0 22px rgba(249, 115, 22, 0.8), var(--shadow-heavy); }
+.ult-orb-btn:disabled { opacity: 0.55; filter: grayscale(0.45); cursor: not-allowed; }
+.ult-orb-btn__icon { font-size: 18px; line-height: 1; }
+
+/* Нижняя тактическая панель и главная кнопка «В АТАКУ!» */
+.battle-bottom-dock {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-44%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  background: linear-gradient(180deg, rgba(34, 28, 46, 0.96) 0%, rgba(14, 11, 20, 0.98) 100%);
+  border: 2px solid var(--border-steel);
+  border-bottom-color: var(--border-bronze);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-heavy);
+  z-index: 25;
+}
+
 .medallion-btn {
   position: relative;
-  width: 54px;
-  height: 54px;
-  border-radius: 50%;
-  background: radial-gradient(circle, #382f47 0%, #171320 85%);
-  border: 2px solid var(--border-bronze);
+  width: 64px;
+  height: 58px;
+  padding: 4px 2px;
+  background: linear-gradient(180deg, #322a42 0%, #171321 100%);
+  border: 1.5px solid var(--border-steel);
+  border-radius: var(--radius-md);
   color: var(--text-main);
+  font-size: 16px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  font-size: 16px;
+  gap: 2px;
   cursor: pointer;
-  box-shadow: var(--bevel-inset), 0 4px 10px rgba(0, 0, 0, 0.7);
 }
 
-.medallion-btn:hover:not(:disabled) { border-color: var(--accent-gold); }
+.medallion-btn span { font-size: 9px; font-weight: 700; letter-spacing: 0.03em; color: var(--text-main); }
+.medallion-btn:hover:not(:disabled) { border-color: var(--accent-gold); transform: translateY(-2px); }
 
-.medallion-btn span {
-  font-size: 7.5px;
-  font-weight: 900;
-  color: var(--text-muted);
-  margin-top: 2px;
-  letter-spacing: -0.2px;
+.medallion-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 20px;
+  padding: 1px 5px;
+  background: #14101c;
+  border: 1.5px solid var(--border-gold);
+  border-radius: 10px;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--accent-gold-bright);
+  text-align: center;
 }
 
-.medallion-badge { position: absolute; right: -3px; bottom: -2px; padding: 1px 5px; background: #0b0910; border: 1px solid var(--accent-gold); border-radius: 6px; font-size: 9px; font-weight: 900; color: var(--accent-gold); }
-.btn--attack-hero { height: 50px; padding: 0 26px; font-size: 17px; letter-spacing: 1px; }
+.btn--attack-hero { height: 58px; padding: 0 22px; font-size: 15px; font-weight: 800; letter-spacing: 0.06em; border-width: 2.5px; box-shadow: 0 0 16px rgba(220, 38, 38, 0.55); }
 
-.clash-stage-overlay { position: absolute; inset: 0; background-color: #14101c; background-image: linear-gradient(180deg, rgba(10, 8, 15, 0.72) 0%, rgba(10, 8, 15, 0.28) 50%, rgba(10, 8, 15, 0.78) 100%), var(--bg-arena-img); background-size: cover; background-position: center center; display: flex; flex-direction: column; justify-content: space-between; padding: 16px 24px; z-index: 40; }
-.clash-battlefield { flex: 1; display: grid; grid-template-columns: 1fr 80px 1fr; align-items: center; gap: 12px; }
-.clash-squad { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 14px; background: rgba(12, 10, 18, 0.76); border: 1px solid var(--border-bronze); border-radius: var(--radius-lg); backdrop-filter: blur(2px); }
-.clash-unit-token { padding: 8px 10px; background: rgba(35, 30, 48, 0.92); border: 1px solid var(--border-gold); border-radius: 8px; text-align: center; font-size: 11px; font-weight: 800; }
+/* Оверлей автобоя стенка на стенку */
+.clash-stage-overlay {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 45%, rgba(28, 20, 42, 0.92) 0%, rgba(7, 5, 11, 0.96) 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 20px;
+  z-index: 35;
+}
 
+.clash-stage-title { font-family: var(--font-gothic); font-size: 18px; font-weight: 800; letter-spacing: 0.06em; color: var(--accent-gold); text-shadow: 0 2px 4px #000; }
+.clash-battlefield { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 22px; width: min(860px, 92%); }
+.clash-squad { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; min-height: 110px; padding: 14px; background: rgba(18, 15, 26, 0.92); border: 1.5px solid var(--border-steel); border-radius: var(--radius-md); }
+.clash-vs-badge { font-family: var(--font-gothic); font-size: 28px; font-weight: 800; color: var(--accent-crimson); text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95); }
+.clash-log-banner { padding: 8px 18px; background: rgba(16, 13, 23, 0.95); border: 1px solid var(--border-bronze); border-radius: var(--radius-sm); font-size: 13px; font-weight: 700; color: var(--text-bright); text-align: center; }
 
 /* ==========================================================================
-   ЭКРАНЫ КАЗАРМ, КУЗНИЦЫ И МАГАЗИНА ПО РЕФЕРЕНСАМ
+   ЭКРАНЫ КАЗАРМ, КУЗНИЦЫ, МАГАЗИНА И МОДАЛЬНЫЕ ОКНА
    ========================================================================== */
 
 .screen--barracks, .screen--forge, .screen--shop {
-  padding: 10px 14px 64px 14px;
+  padding: 12px 16px 96px 16px;
   overflow-y: auto;
-  gap: 10px;
+  gap: 11px;
   background: radial-gradient(circle at 50% 25%, #231b30 0%, #0b0910 90%);
 }
 
-.leaders-row-panel { display: grid; grid-template-columns: 74px repeat(4, 1fr); gap: 8px; padding: 8px; background: rgba(18, 15, 26, 0.94); border: 2px solid var(--border-bronze); border-radius: var(--radius-md); box-shadow: var(--bevel-inset); }
+/* Казармы: полоса полководцев и сетка рангов */
+.leaders-row-panel { display: grid; grid-template-columns: 74px repeat(4, 1fr); gap: 8px; padding: 8px; background: rgba(18, 15, 26, 0.94); border: 2px solid var(--border-steel); border-radius: var(--radius-md); }
+.barracks-ranks-grid { display: flex; flex-direction: column; gap: 8px; }
 .rank-row-panel { display: grid; grid-template-columns: 74px repeat(5, 1fr); gap: 8px; padding: 7px 8px; background: rgba(16, 13, 23, 0.92); border: 1.5px solid var(--border-iron); border-radius: var(--radius-md); }
-.rank-diamond-badge { display: flex; flex-direction: column; align-items: center; justify-content: center; background: linear-gradient(145deg, #2c253b 0%, #16131f 100%); border: 2px solid var(--border-gold); border-radius: 10px; font-size: 18px; font-weight: 900; color: var(--accent-gold); box-shadow: var(--bevel-inset); }
-.roster-card { display: flex; flex-direction: column; justify-content: space-between; gap: 4px; padding: 7px; background: linear-gradient(180deg, #272233 0%, #14111c 100%); border: 1.5px solid var(--border-iron); border-radius: var(--radius-sm); cursor: pointer; transition: border-color 0.15s ease, transform 0.12s ease; }
-.roster-card:hover { border-color: var(--border-bronze); transform: translateY(-1px); }
-.roster-card.is-equipped { border: 2px solid var(--accent-gold); box-shadow: 0 0 12px rgba(245, 196, 94, 0.35); }
+.rank-diamond-badge { display: flex; flex-direction: column; align-items: center; justify-content: center; background: linear-gradient(145deg, #2c253b 0%, #16131f 100%); border: 2px solid var(--border-gold); border-radius: 10px; font-size: 18px; font-weight: 800; color: var(--accent-gold); }
+
+.roster-card { display: flex; flex-direction: column; justify-content: space-between; gap: 4px; padding: 7px; background: linear-gradient(180deg, #2b2438 0%, #14111c 100%); border: 1.5px solid var(--border-iron); border-radius: var(--radius-sm); cursor: pointer; }
+.roster-card.is-equipped { border: 2px solid var(--accent-gold); }
 .roster-card__stars { color: var(--accent-gold); font-size: 10px; text-align: center; font-weight: 800; }
-.roster-card__name { font-size: 11px; font-weight: 900; text-align: center; color: var(--text-main); }
+.roster-card__name { font-size: 11.5px; font-weight: 700; text-align: center; color: var(--text-bright); }
 .roster-card__meta { font-size: 10px; text-align: center; color: var(--text-muted); }
 
-.forge-layout-3col { display: grid; grid-template-columns: 1fr 1.18fr 1fr; gap: 10px; height: 100%; }
-.forge-panel-box { display: flex; flex-direction: column; justify-content: space-between; gap: 8px; padding: 10px 12px; background: linear-gradient(180deg, rgba(28, 23, 38, 0.96) 0%, rgba(14, 11, 20, 0.98) 100%); border: 2px solid var(--border-bronze); border-radius: var(--radius-md); box-shadow: var(--bevel-inset), var(--shadow-heavy); }
-.forge-panel-box__header { text-align: center; border-bottom: 1.5px solid var(--border-iron); padding-bottom: 5px; }
-.forge-panel-box__header h3 { font-size: 13px; font-weight: 900; color: var(--accent-gold); letter-spacing: 0.5px; }
-.forge-panel-box__header small { font-size: 10px; color: var(--text-muted); display: block; margin-top: 2px; }
-.forge-temper-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 9px; background: rgba(16, 13, 22, 0.9); border: 1.5px solid var(--border-iron); border-radius: var(--radius-sm); }
-.forge-rune-board-preview { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; width: 148px; height: 148px; margin: 4px auto; padding: 6px; background: #16121f; border: 2px solid var(--border-bronze); border-radius: 8px; transform: rotateX(18deg); box-shadow: 0 10px 22px rgba(0, 0, 0, 0.85); }
-.forge-rune-mini-cell { background: #262033; border: 1px solid #594836; border-radius: 4px; display: flex; align-items: center; justify-content: center; color: var(--accent-gold); font-size: 13px; text-shadow: 0 0 6px rgba(245, 196, 94, 0.6); }
+/* Кузница: 3 колонки и мини-доска рун */
+.forge-layout-3col { display: grid; grid-template-columns: 1fr 1.24fr 1fr; gap: 12px; height: 100%; }
+.forge-panel-box { display: flex; flex-direction: column; justify-content: space-between; gap: 8px; padding: 12px 13px; background: linear-gradient(180deg, rgba(34, 28, 46, 0.96) 0%, rgba(15, 12, 22, 0.98) 100%); border: 2px solid var(--border-steel); border-radius: 8px; }
+.forge-panel-box__header { text-align: center; border-bottom: 1.5px solid var(--border-iron); padding-bottom: 6px; }
+.forge-panel-box__header h3 { font-family: var(--font-gothic); font-size: 13.5px; font-weight: 700; color: var(--accent-gold); }
+.forge-temper-item { display: flex; align-items: center; justify-content: space-between; gap: 9px; padding: 8px 10px; background: linear-gradient(180deg, #201b2b 0%, #13101a 100%); border: 1.5px solid var(--border-iron); border-radius: 6px; }
+.forge-rune-board-preview { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; width: 158px; height: 158px; margin: 4px auto; padding: 7px; background: linear-gradient(145deg, #262033 0%, #14101c 100%); border: 2px solid var(--border-bronze); border-radius: 8px; transform: perspective(420px) rotateX(22deg); }
+.forge-rune-mini-cell { background: #1d1829; border: 1px solid #6b5336; border-radius: 4px; display: flex; align-items: center; justify-content: center; color: var(--accent-gold); font-size: 14px; }
 
-.shop-section-divider { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 13px; font-weight: 900; color: var(--accent-gold); letter-spacing: 0.8px; text-shadow: 0 2px 4px #000; }
-.shop-chests-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-.shop-daily-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-.shop-card { position: relative; display: flex; flex-direction: column; justify-content: space-between; align-items: center; text-align: center; gap: 6px; padding: 11px 10px; background: radial-gradient(circle at 50% 25%, #2f2542 0%, #13101c 85%); border: 1.5px solid var(--border-bronze); border-radius: var(--radius-md); box-shadow: var(--bevel-inset), 0 8px 20px rgba(0, 0, 0, 0.75); }
-.shop-card--featured { border: 2px solid var(--accent-gold); box-shadow: 0 0 22px rgba(245, 196, 94, 0.35), var(--bevel-inset); }
-.shop-card--arcane { border-color: var(--accent-shard); box-shadow: 0 0 18px rgba(181, 101, 255, 0.28), var(--bevel-inset); }
-.shop-popular-ribbon { padding: 2px 10px; background: linear-gradient(90deg, #b45309, #f59e0b, #b45309); border-radius: 4px; font-size: 9px; font-weight: 900; color: #1a1106; letter-spacing: 0.6px; }
+/* Магазин: витрина сундуков и ежедневных наборов */
+.shop-layout-rows { display: flex; flex-direction: column; gap: 10px; }
+.shop-section-divider { display: flex; align-items: center; justify-content: center; gap: 12px; font-family: var(--font-gothic); font-size: 13.5px; font-weight: 700; color: var(--accent-gold); }
+.shop-chests-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.shop-daily-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 11px; }
+.shop-card { display: flex; flex-direction: column; justify-content: space-between; align-items: center; text-align: center; gap: 7px; padding: 12px 11px; background: radial-gradient(circle at 50% 25%, #322845 0%, #14111c 88%); border: 2px solid var(--border-steel); border-radius: 8px; }
+.shop-card--featured { border-color: var(--accent-gold); }
+.shop-card--arcane { border-color: var(--accent-shard); }
+.shop-popular-ribbon { padding: 2px 12px; background: linear-gradient(90deg, #92400e, #f59e0b, #92400e); border-radius: 4px; font-size: 9.5px; font-weight: 800; color: #1a1106; }
 
-/* ==========================================================================
-   КОВАНЫЕ МОДАЛЬНЫЕ ОКНА ПО РЕФЕРЕНСАМ (ПОСТРОЙКИ, ГЛАВЫ, ЗАДАНИЯ, ОСАДА)
-   ========================================================================== */
-
-.modal-backdrop { position: fixed; inset: 0; background: rgba(5, 4, 8, 0.86); display: flex; align-items: center; justify-content: center; padding: 12px; z-index: 100; backdrop-filter: blur(2px); }
-.modal-window { width: min(650px, 94vw); max-height: 90vh; background: linear-gradient(180deg, #241e33 0%, #100d17 100%); border: 2px solid var(--border-gold); border-radius: var(--radius-lg); box-shadow: var(--shadow-heavy), var(--bevel-inset); display: flex; flex-direction: column; overflow: hidden; }
-.modal-window--lg { width: min(850px, 95vw); }
-.modal-header { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; background: linear-gradient(180deg, #2d263d 0%, #14101d 100%); border-bottom: 2px solid var(--border-bronze); }
-.modal-header h2 { font-size: 16px; font-weight: 900; color: var(--accent-gold); letter-spacing: 0.6px; text-shadow: 0 2px 4px #000; }
-.modal-body { padding: 12px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
-.modal-split-2col { display: grid; grid-template-columns: 0.85fr 1.15fr; gap: 14px; align-items: stretch; }
-.building-art-card { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 14px; background: radial-gradient(circle at 50% 35%, #372b4d 0%, #130f1c 88%); border: 2px solid var(--border-gold); border-radius: var(--radius-md); text-align: center; box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.85); }
-.building-lvl-shield { position: absolute; top: 8px; left: 8px; padding: 4px 9px; background: linear-gradient(180deg, #433856, #1d1729); border: 1.5px solid var(--accent-gold); border-radius: 6px; font-size: 11px; font-weight: 900; color: var(--accent-gold); }
-.parchment-scroll-box { padding: 9px 12px; background: linear-gradient(180deg, var(--bg-parchment) 0%, var(--bg-parchment-dark) 100%); border: 1.5px solid #6e5530; border-radius: var(--radius-sm); color: var(--text-dark); font-size: 11.5px; font-weight: 700; text-align: center; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45); }
-.stat-diff-green { color: #34d399; font-weight: 900; }
-
+/* Модальные окна и Летопись Лорда */
+.modal-backdrop { position: fixed; inset: 0; background: rgba(5, 4, 8, 0.86); display: flex; align-items: center; justify-content: center; padding: 12px; z-index: 100; }
+.modal-window { width: min(690px, 94vw); max-height: 90vh; background: linear-gradient(180deg, #282136 0%, #110e18 100%); border: 2.5px solid var(--border-steel); border-radius: 10px; display: flex; flex-direction: column; overflow: hidden; }
+.modal-window--lg { width: min(870px, 95vw); }
+.modal-header { display: flex; align-items: center; justify-content: space-between; padding: 11px 18px; background: linear-gradient(180deg, #362e47 0%, #161221 100%); border-bottom: 2px solid var(--border-bronze); }
+.modal-header h2 { font-family: var(--font-gothic); font-size: 17px; font-weight: 700; color: var(--accent-gold); }
+.modal-body { padding: 14px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 11px; }
+.modal-split-2col { display: grid; grid-template-columns: 0.85fr 1.15fr; gap: 15px; }
+.building-art-card { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 14px; background: radial-gradient(circle at 50% 35%, #3d3054 0%, #14101d 90%); border: 2px solid var(--border-gold); border-radius: 8px; text-align: center; }
+.building-lvl-shield { position: absolute; top: 8px; left: 8px; padding: 4px 10px; background: #1e182b; border: 1.5px solid var(--accent-gold); border-radius: 4px; font-size: 11.5px; font-weight: 800; color: var(--accent-gold); }
+.parchment-scroll-box { padding: 10px 14px; background: linear-gradient(180deg, var(--bg-parchment) 0%, var(--bg-parchment-dark) 100%); border: 2px solid #6e5530; border-radius: 5px; color: var(--text-dark); font-size: 12px; font-weight: 700; text-align: center; }
+.stat-diff-green { color: #34d399; font-weight: 800; }
+.quest-progress-panel { padding: 10px 14px; background: #14111d; border: 1.5px solid var(--border-bronze); border-radius: 7px; }
+.quest-track-bar { height: 10px; margin-top: 8px; background: #0d0a12; border-radius: 5px; overflow: hidden; }
+.quest-track-fill { height: 100%; width: 66%; background: linear-gradient(90deg, #b45309, #fbbf24); }
 .modal-tabs { display: flex; background: #110e18; border-bottom: 1.5px solid var(--border-iron); }
-.modal-tab { flex: 1; padding: 8px; background: transparent; border: none; color: var(--text-muted); font-weight: 900; cursor: pointer; }
-.modal-tab.is-active { color: var(--accent-gold); border-bottom: 2px solid var(--accent-gold); background: rgba(245, 196, 94, 0.12); }
+.modal-tab { flex: 1; padding: 8px; background: transparent; border: none; color: var(--text-muted); font-weight: 700; cursor: pointer; }
+.modal-tab.is-active { color: var(--accent-gold); border-bottom: 2px solid var(--accent-gold); }
 .vow-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
 .vow-day { padding: 6px; background: var(--bg-stone); border: 1px solid var(--border-iron); border-radius: 6px; text-align: center; font-size: 11px; }
 .vow-day.is-milestone { border-color: var(--accent-gold); }
-.vow-day.is-claimed { opacity: 0.55; border-color: var(--accent-emerald); }
+.vow-day.is-claimed { opacity: 0.55; }
 .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .stat-card, .achievement-card { padding: 8px 10px; background: rgba(22, 18, 31, 0.92); border: 1.5px solid var(--border-iron); border-radius: var(--radius-sm); font-size: 12px; }
+
+/* ==========================================================================
+   МОБИЛЬНАЯ АДАПТАЦИЯ (СМАРТФОНЫ В АЛЬБОМНОМ РЕЖИМЕ 16:9)
+   ========================================================================== */
+
+@media (max-width: 932px) and (orientation: landscape), (max-height: 450px) {
+  .screens-container { height: calc(100vh - 44px); }
+
+  /* Верхний HUD */
+  .top-hud { height: 44px; }
+  .hud-left-group { width: 215px; height: 44px; padding-left: 52px; }
+  .crest-badge { width: 48px; height: 48px; }
+  .lord-name { font-size: 11px; }
+  .hud-center-banner { width: 210px; height: 44px; font-size: 15px; }
+  .hud-right-group .res-pill { min-width: 78px; height: 30px; font-size: 11px; padding: 0 8px 0 28px; }
+  #btn-open-settings { width: 32px; height: 32px; }
+
+  /* Левое меню режимов */
+  .citadel-left-dock { left: 1%; top: 48px; width: 195px; gap: 5px; }
+  .mode-banner-btn { height: 42px; padding: 5px 10px 5px 38px; }
+  .mode-banner-btn__title { font-size: 10.5px; }
+  .mode-banner-btn__sub { font-size: 8.5px; }
+
+  /* Таблички построек Цитадели */
+  .citadel-pin { min-width: 145px; min-height: 34px; padding: 6px 22px; }
+  .citadel-pin--keep { min-width: 165px; min-height: 44px; padding: 13px 26px 7px 26px; left: 55%; top: 21%; }
+  .citadel-pin--altar { min-width: 175px; min-height: 58px; padding: 9px 26px 24px 26px; left: 38.5%; top: 41%; }
+  .citadel-pin--altar::before { width: 44px; height: 44px; top: -46px; }
+  .citadel-pin--parade { min-width: 185px; left: 36%; top: 68%; }
+  .citadel-pin--archivist { min-width: 185px; left: 78%; top: 31%; }
+  .citadel-pin__name, .citadel-pin__lvl { font-size: 11px; }
+  .altar-collect-btn { font-size: 9.5px; bottom: 4px; }
+
+  /* Правый нижний блок «Поход в темноту» */
+  .citadel-campaign-box { width: 245px; right: 1%; bottom: 6px; }
+  .campaign-panel-card { padding: 6px 10px 8px 10px; }
+  .campaign-box__header { font-size: 10.5px; }
+  .chapter-summary__title { font-size: 10px; }
+  .seal-info__title { font-size: 9.5px; }
+  .btn--campaign-go { height: 36px; font-size: 14px; margin-top: -3px; }
+
+  /* Нижняя навигация */
+  .bottom-nav { height: 54px; padding: 4px 0; gap: 6px; }
+  .nav-tab { flex: 0 0 82px; height: 46px; font-size: 9.5px; gap: 2px; }
+  .ui-ico--nav { width: 22px; height: 22px; }
+}
